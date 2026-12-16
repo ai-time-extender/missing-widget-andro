@@ -1,0 +1,271 @@
+package app.missingwidget.feature.settings
+
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.missingwidget.core.model.LocationMode
+import app.missingwidget.core.model.PlaceSlot
+import app.missingwidget.core.model.RestoreMode
+import app.missingwidget.core.model.UserSettings
+import app.missingwidget.core.ui.ChoiceChips
+import app.missingwidget.core.ui.MwColors
+import app.missingwidget.core.ui.MwScreen
+import app.missingwidget.core.ui.SectionTitle
+import app.missingwidget.core.ui.SourceFooter
+import app.missingwidget.core.ui.SurfaceCard
+
+private enum class Confirm { Withdraw, DeleteAll }
+
+/** 시안 "6. 설정". */
+@Composable
+fun SettingsScreen(
+    onBack: (() -> Unit)?,
+    onNeedLocationConsent: () -> Unit,
+    onReset: () -> Unit,
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val s = state.settings
+    val context = LocalContext.current
+    var editing by rememberSaveable { mutableStateOf<PlaceSlot?>(null) }
+    var confirm by rememberSaveable { mutableStateOf<Confirm?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { viewModel.pickedRestoreImage(it) }
+
+    LifecycleResumeEffect(Unit) {
+        viewModel.onResume()
+        onPauseOrDispose { }
+    }
+
+    MwScreen(title = "설정", onBack = onBack) {
+        SectionTitle("위치")
+        SurfaceCard {
+            ChoiceChips(
+                options = LocationMode.entries,
+                selected = s.locationMode,
+                label = { if (it == LocationMode.CURRENT) "현재 위치 따라가기" else "저장한 동네만" },
+                onSelect = { if (!viewModel.setMode(it)) onNeedLocationConsent() },
+            )
+            Text(
+                if (s.locationMode == LocationMode.CURRENT) {
+                    "1km 넘게 움직이면 근처를 다시 확인해요. 위치를 쓸 수 없을 때는 저장한 동네를 보여 줘요."
+                } else {
+                    "저장한 동네 주변만 보여 줘요. 기기 위치는 쓰지 않아요."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MwColors.Muted,
+            )
+            if (s.locationMode == LocationMode.CURRENT && !state.hasBackground) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "'항상 허용'이 꺼져 있어 위젯이 늦게 바뀔 수 있어요.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MwColors.NowText,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }) { Text("설정 열기") }
+                }
+            }
+        }
+
+        SectionTitle("저장한 동네 (최대 ${UserSettings.MAX_SAVED_PLACES}곳)")
+        SurfaceCard {
+            PlaceSlot.entries.forEachIndexed { index, slot ->
+                if (index > 0) HorizontalDivider(color = MwColors.Line)
+                val place = s.savedPlaces.firstOrNull { it.slot == slot }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(slot.label, style = MaterialTheme.typography.bodySmall, color = MwColors.Subtle, modifier = Modifier.width(48.dp))
+                    Text(
+                        place?.label ?: "정하지 않음",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (place != null) MwColors.Ink else MwColors.Subtle,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (place != null) TextButton(onClick = { viewModel.removePlace(slot) }) { Text("지우기", color = MwColors.Muted) }
+                    TextButton(onClick = { editing = slot; viewModel.search("") }) { Text(if (place != null) "바꾸기" else "정하기") }
+                }
+            }
+        }
+
+        SectionTitle("보여줄 반경")
+        ChoiceChips(
+            options = UserSettings.RADIUS_OPTIONS_KM,
+            selected = s.radiusKm,
+            label = { "${it}km" },
+            onSelect = viewModel::setRadius,
+        )
+
+        SectionTitle("잠금화면 카드")
+        SurfaceCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("잠금화면에 근처 카드 띄우기", style = MaterialTheme.typography.bodyMedium, color = MwColors.Ink)
+                    Text("하루 최대 6번 바뀌어요", style = MaterialTheme.typography.labelSmall, color = MwColors.Subtle)
+                }
+                Switch(checked = s.lockscreenEnabled, onCheckedChange = viewModel::setLockscreen)
+            }
+            HorizontalDivider(color = MwColors.Line)
+            Text("끌 때 되돌릴 배경", style = MaterialTheme.typography.bodySmall, color = MwColors.Subtle)
+            RestoreOption("홈 화면 배경과 같게", s.restoreMode == RestoreMode.MATCH_HOME) { viewModel.setRestoreMode(RestoreMode.MATCH_HOME) }
+            RestoreOption(
+                if (state.hasRestoreImage) "내가 고른 이미지로 (다시 고르기)" else "내가 고른 이미지로",
+                s.restoreMode == RestoreMode.PICKED_IMAGE,
+            ) {
+                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }
+        }
+
+        SectionTitle("개인정보")
+        SurfaceCard {
+            if (s.consentedAt != null) {
+                Text(
+                    "위치 동의 철회",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MwColors.Ink,
+                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { confirm = Confirm.Withdraw }.padding(vertical = 6.dp),
+                )
+                HorizontalDivider(color = MwColors.Line)
+            }
+            Text(
+                "이 기기의 모든 데이터 삭제",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MwColors.Destructive,
+                modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { confirm = Confirm.DeleteAll }.padding(vertical = 6.dp),
+            )
+        }
+        Spacer(Modifier.height(20.dp))
+        SourceFooter("자료 출처: 경찰청 안전Dream · 버전 0.1")
+        Spacer(Modifier.height(20.dp))
+    }
+
+    editing?.let { slot ->
+        DongPicker(
+            slot = slot,
+            results = state.dongResults,
+            onQuery = viewModel::search,
+            onPick = { dong -> viewModel.savePlace(slot, dong); editing = null },
+            onDismiss = { editing = null },
+        )
+    }
+
+    when (confirm) {
+        Confirm.Withdraw -> ConfirmDialog(
+            title = "위치 동의를 철회할까요?",
+            body = "위치 요청을 멈추고 기기에 남은 위치 값과 근처 카드를 지워요. 저장한 동네가 있으면 그 주변만 보여 줘요.",
+            action = "철회",
+            onConfirm = { viewModel.withdrawConsent(); confirm = null },
+            onDismiss = { confirm = null },
+        )
+        Confirm.DeleteAll -> ConfirmDialog(
+            title = "모든 데이터를 지울까요?",
+            body = "카드, 사진, 설정, 저장한 동네를 모두 지우고 잠금화면을 되돌려요. 처음 설치한 상태가 돼요.",
+            action = "모두 삭제",
+            onConfirm = { confirm = null; viewModel.deleteAll(onReset) },
+            onDismiss = { confirm = null },
+        )
+        null -> Unit
+    }
+}
+
+@Composable
+private fun RestoreOption(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MwColors.Ink)
+    }
+}
+
+@Composable
+private fun DongPicker(
+    slot: PlaceSlot,
+    results: List<Dong>,
+    onQuery: (String) -> Unit,
+    onPick: (Dong) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(query) { onQuery(query) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text("닫기") } },
+        title = { Text("${slot.label} 동네 정하기", style = MaterialTheme.typography.titleMedium) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    placeholder = { Text("동 이름 (예: 성산동)") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text("검색은 기기 안에서만 해요. 지금은 예시 목록이에요.", style = MaterialTheme.typography.labelSmall, color = MwColors.Subtle)
+                LazyColumn(Modifier.heightIn(max = 280.dp)) {
+                    items(results, key = { it.fullName }) { dong ->
+                        Text(
+                            dong.fullName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.fillMaxWidth().clickable { onPick(dong) }.padding(vertical = 10.dp),
+                        )
+                    }
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun ConfirmDialog(title: String, body: String, action: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, style = MaterialTheme.typography.titleMedium) },
+        text = { Text(body, style = MaterialTheme.typography.bodySmall) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(action, color = MwColors.Destructive) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("취소") } },
+    )
+}

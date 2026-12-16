@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 잠금화면 배경에 카드 그림을 넣고, 끄면 원래대로 되돌린다. 일반 권한이라 묻지 않는다. -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+</manifest>

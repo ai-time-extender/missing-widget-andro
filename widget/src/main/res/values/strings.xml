@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">근처 실종자</string>
+    <string name="widget_description">내 근처 실종자의 사진과 옷차림을 조용히 보여줍니다.</string>
+</resources>

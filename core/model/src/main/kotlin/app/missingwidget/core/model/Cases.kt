@@ -1,0 +1,68 @@
+package app.missingwidget.core.model
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class Sex(val label: String) { MALE("남"), FEMALE("여"), UNKNOWN("") }
+
+@Serializable
+data class CaseGeo(
+    override val lat: Double,
+    override val lng: Double,
+    override val grade: GeoGrade,
+    override val uncertaintyMeters: Int = grade.defaultUncertaintyMeters,
+    override val sigunguCode: String? = null,
+    /** 카드에 보이는 동네 이름. 예: "망원동 부근". 거리 숫자는 보여주지 않는다. */
+    val areaLabel: String,
+) : GeoArea
+
+/**
+ * 위젯, 목록, 잠금화면에 쓰는 카드 데이터. 이름은 서버에서 이미 "성 + ○○"으로 가려서 온다.
+ * 대상 구분(아동·장애인·치매)은 낙인 방지를 위해 카드에 담지 않는다.
+ */
+@Serializable
+data class CaseCard(
+    val id: String,
+    val maskedName: String,
+    val ageAtMissing: Int,
+    val ageNow: Int? = null,
+    val sex: Sex = Sex.UNKNOWN,
+    /** 발생일, ISO-8601 날짜 (예: 2026-12-14). API가 시각은 주지 않는다. */
+    val occurredOn: String,
+    /** 서버가 처음 수집한 시각(epoch ms). "지금 찾는 중" 판단의 기준. */
+    val firstSeenAt: Long,
+    /** 이 시각 전까지 "지금 찾는 중" 띠를 붙인다. 해당 없으면 null. */
+    val searchingNowUntil: Long? = null,
+    /** 카드용 착의 요약 (약 40자, 두 줄). */
+    val dressSummary: String,
+    val heightCm: Int? = null,
+    val geo: CaseGeo,
+    /** 추측할 수 없는 사진 토큰. 사진이 없으면 null. */
+    val photoToken: String? = null,
+) {
+    fun isSearchingNow(now: Long): Boolean = searchingNowUntil != null && now < searchingNowUntil
+
+    /** "김○○ · 8세 · 남" */
+    val headline: String
+        get() = listOfNotNull(maskedName, ageLabel, sex.label.ifBlank { null }).joinToString(" · ")
+
+    /** 장기 실종이면 현재 나이를 함께 쓴다. 예: "8세" 또는 "8세(현재 18세)" */
+    val ageLabel: String
+        get() = if (ageNow != null && ageNow != ageAtMissing) "${ageAtMissing}세(현재 ${ageNow}세)" else "${ageAtMissing}세"
+}
+
+/** 상세 화면용 정보. GET /v1/cases/{id} */
+@Serializable
+data class CaseDetail(
+    val card: CaseCard,
+    val dressFull: String,
+    val bodyFeatures: String? = null,
+    /** 예: "서울 마포구 망원동 부근" */
+    val areaFull: String,
+)
+
+enum class PhotoSize(val px: Int, val pathSegment: String) {
+    SMALL(240, "s"),
+    MEDIUM(480, "m"),
+    LARGE(1080, "l"),
+}

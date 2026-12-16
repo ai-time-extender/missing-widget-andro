@@ -1,0 +1,23 @@
+{
+  "note": "개발용 예시 목록. 좌표는 동 중심의 대략값이다. 출시 전에 행정안전부 행정동 경계 자료로 전체 목록을 만들어 바꿔야 한다.",
+  "dongs": [
+    { "name": "망원동", "sigungu": "서울 마포구", "sigunguCode": "11440", "lat": 37.556, "lng": 126.903 },
+    { "name": "성산동", "sigungu": "서울 마포구", "sigunguCode": "11440", "lat": 37.566, "lng": 126.910 },
+    { "name": "서교동", "sigungu": "서울 마포구", "sigunguCode": "11440", "lat": 37.555, "lng": 126.918 },
+    { "name": "합정동", "sigungu": "서울 마포구", "sigunguCode": "11440", "lat": 37.549, "lng": 126.913 },
+    { "name": "연남동", "sigungu": "서울 마포구", "sigunguCode": "11440", "lat": 37.563, "lng": 126.923 },
+    { "name": "상암동", "sigungu": "서울 마포구", "sigunguCode": "11440", "lat": 37.578, "lng": 126.890 },
+    { "name": "역삼동", "sigungu": "서울 강남구", "sigunguCode": "11680", "lat": 37.500, "lng": 127.037 },
+    { "name": "삼성동", "sigungu": "서울 강남구", "sigunguCode": "11680", "lat": 37.514, "lng": 127.057 },
+    { "name": "대치동", "sigungu": "서울 강남구", "sigunguCode": "11680", "lat": 37.499, "lng": 127.062 },
+    { "name": "서초동", "sigungu": "서울 서초구", "sigunguCode": "11650", "lat": 37.490, "lng": 127.012 },
+    { "name": "잠실동", "sigungu": "서울 송파구", "sigunguCode": "11710", "lat": 37.508, "lng": 127.083 },
+    { "name": "혜화동", "sigungu": "서울 종로구", "sigunguCode": "11110", "lat": 37.586, "lng": 127.002 },
+    { "name": "명동", "sigungu": "서울 중구", "sigunguCode": "11140", "lat": 37.561, "lng": 126.986 },
+    { "name": "이태원동", "sigungu": "서울 용산구", "sigunguCode": "11170", "lat": 37.535, "lng": 126.994 },
+    { "name": "성수동", "sigungu": "서울 성동구", "sigunguCode": "11200", "lat": 37.544, "lng": 127.056 },
+    { "name": "신림동", "sigungu": "서울 관악구", "sigunguCode": "11620", "lat": 37.484, "lng": 126.929 },
+    { "name": "여의도동", "sigungu": "서울 영등포구", "sigunguCode": "11560", "lat": 37.522, "lng": 126.924 },
+    { "name": "상계동", "sigungu": "서울 노원구", "sigunguCode": "11350", "lat": 37.661, "lng": 127.068 }
+  ]
+}
