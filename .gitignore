@@ -1,0 +1,21 @@
+# Gradle / build
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+.kotlin/
+
+# Local config (SDK path, API base URL, signing)
+local.properties
+*.keystore
+*.jks
+
+# Firebase config is per-project and not committed
+app/google-services.json
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
