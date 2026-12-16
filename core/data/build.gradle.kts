@@ -14,7 +14,10 @@ val apiBaseUrl: String = providers.gradleProperty("missingApiBaseUrl").orNull
 
 android {
     namespace = "app.missingwidget.core.data"
-    compileSdk = 37
+    // Compose 1.13·Coil 3.7이 37.1 이상을 요구한다(targetSdk와는 별개).
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     defaultConfig {
         minSdk = 26
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")

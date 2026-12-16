@@ -33,7 +33,7 @@ class ConsentWorker @AssistedInject constructor(
         val terms = inputData.getString(KEY_TERMS) ?: return Result.failure()
         val granted = inputData.getBoolean(KEY_GRANTED, false)
         val at = inputData.getLong(KEY_AT, 0L)
-        val kinds = inputData.getStringArray(KEY_KINDS).orEmpty().mapNotNull { runCatching { ConsentKind.valueOf(it) }.getOrNull() }
+        val kinds = inputData.getString(KEY_KINDS).orEmpty().split(',').mapNotNull { runCatching { ConsentKind.valueOf(it) }.getOrNull() }
         return runCatching {
             kinds.forEach { api.recordConsent(ConsentRecord(installId, it, terms, granted, at)) }
         }.fold(
@@ -58,7 +58,7 @@ class ConsentWorker @AssistedInject constructor(
                         KEY_TERMS to terms,
                         KEY_GRANTED to granted,
                         KEY_AT to at,
-                        KEY_KINDS to kinds.map { it.name }.toTypedArray(),
+                        KEY_KINDS to kinds.joinToString(",") { it.name },
                     ),
                 )
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())

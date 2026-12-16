@@ -90,7 +90,6 @@ class LockscreenController @Inject constructor(
                 wallpaperState.put(WallpaperPolicy.afterShow(state, card.id, now, today.toString()))
             }
         }
-        Unit
     }
 
     /** 동의 철회, 전체 숨김, 데이터 삭제 때. 보이던 카드가 있으면 바로 되돌린다. */
@@ -100,7 +99,6 @@ class LockscreenController @Inject constructor(
             restore(settings.current().restoreMode)
             wallpaperState.put(WallpaperPolicy.afterRestore(state))
         }
-        Unit
     }
 
     /** 설정에서 기능을 끌 때. 정책을 거치지 않고 바로 되돌린다. */

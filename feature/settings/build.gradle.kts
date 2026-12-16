@@ -8,7 +8,10 @@ plugins {
 
 android {
     namespace = "app.missingwidget.feature.settings"
-    compileSdk = 37
+    // Compose 1.13·Coil 3.7이 37.1 이상을 요구한다(targetSdk와는 별개).
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     defaultConfig { minSdk = 26 }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

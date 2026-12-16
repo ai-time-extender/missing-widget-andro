@@ -13,7 +13,10 @@ if (file("google-services.json").exists()) {
 
 android {
     namespace = "app.missingwidget"
-    compileSdk = 37
+    // Compose 1.13·Coil 3.7이 37.1 이상을 요구한다(targetSdk와는 별개).
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "app.missingwidget"
@@ -49,6 +52,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.work.runtime.ktx)
