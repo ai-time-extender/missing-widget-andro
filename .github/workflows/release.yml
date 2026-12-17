@@ -96,6 +96,7 @@ jobs:
       - name: 서명 확인, 이름 붙이기
         id: apk
         run: |
+          set -o pipefail
           out=app/build/outputs/apk/release
           ls -la "$out"
           dist="$RUNNER_TEMP/dist"
@@ -103,8 +104,10 @@ jobs:
           file="missing-widget-${{ steps.version.outputs.name }}.apk"
           if [ -f "$out/app-release.apk" ]; then
             cp "$out/app-release.apk" "$dist/$file"
-            apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
-            "$apksigner" verify --print-certs "$dist/$file" | grep -E "Signer #1 certificate (DN|SHA-256)"
+            apksigner="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name apksigner -type f | sort -V | tail -1)"
+            echo "apksigner: $apksigner"
+            "$apksigner" verify --print-certs "$dist/$file" | tee "$RUNNER_TEMP/signers.txt"
+            grep -q "certificate SHA-256" "$RUNNER_TEMP/signers.txt"
           else
             cp "$out/app-release-unsigned.apk" "$dist/${file%.apk}-unsigned.apk"
             file="${file%.apk}-unsigned.apk"
