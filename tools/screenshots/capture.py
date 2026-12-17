@@ -227,6 +227,8 @@ class Shooter:
         except Exception as e:  # 한 장이 실패해도 나머지는 찍는다
             self.failed.append(title)
             log(f"::warning::{title} 실패: {e}")
+            state = subprocess.run(["adb", "get-state"], capture_output=True, text=True, timeout=20)
+            log(f"기기 상태: {(state.stdout or state.stderr).strip()}")
             top = [l.strip() for l in sh("dumpsys activity activities").splitlines() if "ResumedActivity" in l]
             log(f"맨 위 화면: {top[:2]}")
             crash = sh("logcat -d -b crash").strip()
@@ -240,7 +242,7 @@ def deeplink(uri: str) -> None:
     time.sleep(2)
 
 
-def run(out: Path) -> int:
+def run(out: Path, require_all: bool) -> int:
     s = Shooter(out)
     w, h = size()
 
@@ -342,6 +344,8 @@ def run(out: Path) -> int:
     log(f"찍은 화면 {len(s.done)}장: {', '.join(sorted(s.done))}")
     if s.failed:
         log(f"::warning::못 찍은 화면: {', '.join(s.failed)}")
+    if require_all and s.failed:
+        return 1
     return 0 if len(s.done) >= 5 else 1
 
 
@@ -349,9 +353,10 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--apk", required=True)
     p.add_argument("--out", required=True)
+    p.add_argument("--require-all", action="store_true", help="한 장이라도 못 찍으면 실패로 끝낸다")
     a = p.parse_args()
     prepare(a.apk)
-    return run(Path(a.out))
+    return run(Path(a.out), a.require_all)
 
 
 if __name__ == "__main__":

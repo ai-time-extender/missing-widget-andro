@@ -101,6 +101,9 @@ jobs:
         run: |
           unset MISSING_RELAY_URL SAFE182_ESNTL_ID SAFE182_AUTH_KEY KAKAO_REST_KEY
           ./gradlew assembleDebug -PappVersionName="$NAME" -PappVersionCode="$CODE" --stacktrace
+          # 빌드 데몬이 메모리를 잡고 있으면 에뮬레이터가 중간에 죽는다.
+          ./gradlew --stop
+          pkill -f KotlinCompileDaemon || true
 
       - name: KVM 켜기
         run: |
@@ -113,6 +116,8 @@ jobs:
         run: python3 -m pip install --user "uiautomator2==3.14.0"
 
       - name: 화면 찍기
+        id: first
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -121,7 +126,20 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -timezone Asia/Seoul
-          script: python3 ci/tools/screenshots/capture.py --apk src/app/build/outputs/apk/debug/app-debug.apk --out shots
+          script: python3 ci/tools/screenshots/capture.py --apk src/app/build/outputs/apk/debug/app-debug.apk --out shots --require-all
+
+      # 에뮬레이터가 가끔 중간에 꺼진다. 그러면 새 에뮬레이터로 한 번 더 찍는다.
+      - name: 화면 다시 찍기
+        if: steps.first.outcome == 'failure'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -timezone Asia/Seoul
+          script: rm -rf shots && python3 ci/tools/screenshots/capture.py --apk src/app/build/outputs/apk/debug/app-debug.apk --out shots
 
       - name: 화면 올리기 (Actions)
         if: always()
