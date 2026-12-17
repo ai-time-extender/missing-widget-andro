@@ -164,3 +164,14 @@ jobs:
               --notes-file "$RUNNER_TEMP/notes.md" \
               --verify-tag "${flags[@]}"
           fi
+
+  # 새 릴리스에 예시 데이터로 찍은 앱 화면을 붙인다. 실패해도 APK는 이미 올라가 있다.
+  screenshots:
+    needs: release
+    if: github.ref_type == 'tag'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/screenshots.yml
+    with:
+      tag: ${{ github.ref_name }}
+      publish: true
