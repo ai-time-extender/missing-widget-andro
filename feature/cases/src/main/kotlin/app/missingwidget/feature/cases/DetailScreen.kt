@@ -1,37 +1,43 @@
 package app.missingwidget.feature.cases
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.missingwidget.core.ui.CasePhoto
+import app.missingwidget.core.ui.CasePicture
 import app.missingwidget.core.ui.DemoBanner
 import app.missingwidget.core.ui.MwColors
 import app.missingwidget.core.ui.MwScreen
 import app.missingwidget.core.ui.PrimaryButton
 import app.missingwidget.core.ui.SearchingNowTag
 import app.missingwidget.core.ui.SourceFooter
-import app.missingwidget.core.ui.SurfaceCard
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import app.missingwidget.core.ui.dayOfSearch
+import app.missingwidget.core.ui.formatFullDate
+import app.missingwidget.core.ui.knownDress
+import java.time.Instant
+import java.time.ZoneId
 
-/** 시안 "4. 상세". 해제되어 기기에서 지워진 건이면 화면을 닫는다. */
+/** 상세. 넘기기 화면과 같은 틀로 사진과 이름을 크게, 아래에 경찰청 자료를 줄마다 보여준다. 해제된 건이면 화면을 닫는다. */
 @Composable
 fun DetailScreen(
     onBack: () -> Unit,
@@ -42,12 +48,13 @@ fun DetailScreen(
     val card = state.card
     LaunchedEffect(state.loading, card) { if (!state.loading && card == null) onBack() }
     if (card == null) return
+    val today = Instant.ofEpochMilli(state.now).atZone(ZoneId.systemDefault()).toLocalDate()
 
     MwScreen(
         title = "실종자 정보",
         onBack = onBack,
         bottom = {
-            PrimaryButton("봤어요 · 182에 알리기", onClick = { onSeen(card.id) })
+            PrimaryButton("봤어요 · 182에 알리기", onClick = { onSeen(card.id) }, modifier = Modifier.height(54.dp))
             Spacer(Modifier.height(10.dp))
             SourceFooter("자료 출처: 경찰청 · ${checkedLabel(state.checkedAt)} 기준")
         },
@@ -56,49 +63,51 @@ fun DetailScreen(
             DemoBanner()
             Spacer(Modifier.height(10.dp))
         }
-        CasePhoto(
-            file = state.photo,
-            contentDescription = "${card.maskedName} 사진",
-            cornerRadius = 18.dp,
-            modifier = Modifier.fillMaxWidth(0.62f).aspectRatio(3f / 4f).align(Alignment.CenterHorizontally),
-        )
-        Spacer(Modifier.height(16.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.fillMaxWidth().aspectRatio(4f / 5f)) {
+            CasePicture(card = card, file = state.photo, modifier = Modifier.fillMaxSize(), cornerRadius = 20.dp)
             if (card.isSearchingNow(state.now)) {
-                SearchingNowTag()
-                Spacer(Modifier.width(8.dp))
+                SearchingNowTag(Modifier.padding(12.dp), day = dayOfSearch(card.occurredOn, today))
             }
-            Text(publishedAgo(card.firstSeenAt, state.now), style = MaterialTheme.typography.labelSmall, color = MwColors.Subtle)
         }
-        Spacer(Modifier.height(6.dp))
-        Text(card.headline, style = MaterialTheme.typography.titleLarge, color = MwColors.Ink)
-        Spacer(Modifier.height(14.dp))
-        SurfaceCard {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Field("실종일", fullDate(card.occurredOn))
-                HorizontalDivider(color = MwColors.Line)
-                Field("장소", state.detail?.areaFull ?: card.geo.areaLabel)
-                HorizontalDivider(color = MwColors.Line)
-                Field("옷차림", state.detail?.dressFull ?: card.dressSummary)
-                val features = listOfNotNull(card.heightCm?.let { "키 ${it}cm" }, state.detail?.bodyFeatures).joinToString(", ")
-                if (features.isNotBlank()) {
-                    HorizontalDivider(color = MwColors.Line)
-                    Field("특징", features)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            buildAnnotatedString {
+                append(card.maskedName)
+                append(" ")
+                withStyle(SpanStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = MwColors.Subtle, letterSpacing = 0.sp)) {
+                    append(listOfNotNull(card.ageLabel, card.sex.label.ifBlank { null }).joinToString(" · "))
                 }
+            },
+            style = MaterialTheme.typography.displaySmall,
+            color = MwColors.Ink,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(publishedAgo(card.firstSeenAt, state.now), style = MaterialTheme.typography.labelSmall, color = MwColors.Subtle)
+        Spacer(Modifier.height(14.dp))
+
+        val dress = state.detail?.dressFull?.takeIf { it.isNotBlank() && it != "옷차림 정보 없음" } ?: card.knownDress
+        val features = listOfNotNull(card.heightCm?.let { "키 ${it}cm" }, state.detail?.bodyFeatures?.takeIf { it.isNotBlank() })
+            .joinToString(", ")
+        Column {
+            HorizontalDivider(color = MwColors.Line)
+            Field("실종", "${formatFullDate(card.occurredOn)} · ${state.detail?.areaFull ?: card.geo.areaLabel}")
+            HorizontalDivider(color = MwColors.Line)
+            if (dress != null) Field("옷차림", dress) else Field("옷차림", "옷차림 정보 없음", MwColors.Subtle)
+            if (features.isNotBlank()) {
+                HorizontalDivider(color = MwColors.Line)
+                Field("특징", features)
             }
+            HorizontalDivider(color = MwColors.Line)
         }
         Spacer(Modifier.height(16.dp))
     }
 }
 
 @Composable
-private fun Field(label: String, value: String) {
-    Row {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MwColors.Subtle, modifier = Modifier.width(64.dp))
-        Text(value, style = MaterialTheme.typography.bodyMedium, color = MwColors.Ink, modifier = Modifier.padding(start = 4.dp))
+private fun Field(label: String, value: String, valueColor: Color = MwColors.Ink) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MwColors.Subtle)
+        Spacer(Modifier.height(2.dp))
+        Text(value, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = valueColor)
     }
 }
-
-private val fullDateFormat = DateTimeFormatter.ofPattern("yyyy년 M월 d일")
-
-private fun fullDate(iso: String) = runCatching { LocalDate.parse(iso).format(fullDateFormat) }.getOrDefault(iso)

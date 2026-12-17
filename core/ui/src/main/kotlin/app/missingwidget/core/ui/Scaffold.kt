@@ -38,7 +38,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** 화면 공통 틀: 위쪽 제목 줄 + 스크롤되는 본문. 시안의 회색 바탕을 쓴다. */
 @Composable
@@ -49,6 +51,8 @@ fun MwScreen(
     actions: @Composable RowScope.() -> Unit = {},
     bottom: (@Composable ColumnScope.() -> Unit)? = null,
     scrollable: Boolean = true,
+    /** 본문 좌우 여백. 옆 사람이 살짝 보이는 넘기기 화면은 0으로 두고 직접 준다. */
+    horizontalPadding: Dp = 20.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -62,10 +66,10 @@ fun MwScreen(
                 modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (onBack != null) BackButton(onBack) else Spacer(Modifier.width(12.dp))
+                if (onBack != null) BackButton(onBack) else Spacer(Modifier.width(8.dp))
                 Text(
                     title.orEmpty(),
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = MaterialTheme.typography.labelLarge.fontSize),
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp, lineHeight = 26.sp),
                     color = MwColors.Ink,
                     modifier = Modifier.weight(1f).padding(start = 4.dp),
                 )
@@ -77,7 +81,7 @@ fun MwScreen(
                 .weight(1f)
                 .fillMaxWidth()
                 .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = horizontalPadding),
             content = content,
         )
         if (bottom != null) {

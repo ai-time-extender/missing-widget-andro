@@ -58,6 +58,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -66,7 +67,7 @@ interface WidgetEntryPoint {
 }
 
 /**
- * 홈 위젯 3종(2x2, 4x2, 4x4)을 한 위젯에 담는다. 시안 "홈 위젯 3종", "위젯 상태".
+ * 홈 위젯 3종(2x2, 4x2, 4x4)을 한 위젯에 담는다. 디자인 시안 E "한 사람씩 넘기기".
  * 그리기는 항상 기기 DB만 보고, 네트워크는 동기화 작업이 맡는다.
  */
 class NearbyWidget : GlanceAppWidget() {
@@ -91,7 +92,7 @@ class NearbyWidget : GlanceAppWidget() {
     }
 }
 
-/** 4x2의 "다음": 기기 안의 순번만 바꿔 다시 그린다. 네트워크를 쓰지 않는다. */
+/** 4x2·4x4의 "다음": 기기 안의 순번만 바꿔 다시 그린다. 네트워크를 쓰지 않는다. */
 class NextCardAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         updateAppWidgetState(context, glanceId) { prefs ->
@@ -102,17 +103,17 @@ class NextCardAction : ActionCallback {
 }
 
 private object WColors {
-    val Bg = Color(0xFF202327)
-    val PhotoBg = Color(0xFF3A3F47)
-    val Line = Color(0xFF33373D)
+    val Bg = Color(0xFF1E1E1C)
+    val PhotoBg = Color(0xFF3A3936)
     val Text = Color(0xFFFFFFFF)
-    val Body = Color(0xFFD5D8DD)
-    val Muted = Color(0xFFAEB3BB)
-    val NowBg = Color(0xFF4A3A22)
-    val NowText = Color(0xFFFFE2B8)
-    val Check = Color(0xFF8FB0F5)
+    val Body = Color(0xFFE2E1DC)
+    val Muted = Color(0xFFB4B3AD)
+    val Initial = Color(0xFF8C8A84)
+    val NowBg = Color(0xFFC8451A)
+    val NowText = Color(0xFFFFFFFF)
     val Button = Color(0xFFFFFFFF)
-    val ButtonText = Color(0xFF16181B)
+    val ButtonText = Color(0xFF111111)
+    val Button2 = Color(0xFF3A3936)
 }
 
 private fun fixed(color: Color) = ColorProvider(day = color, night = color)
@@ -137,6 +138,17 @@ private val clockTime = DateTimeFormatter.ofPattern("HH:mm")
 private fun date(iso: String) = runCatching { LocalDate.parse(iso).format(monthDay) }.getOrDefault(iso)
 private fun time(epochMs: Long) = Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).format(clockTime)
 
+private val unknownDress = setOf("", "옷차림 정보 없음", "불상", "미상", "기타", "-", "null")
+
+/** 경찰청 자료에 옷차림이 실제로 있을 때만. */
+private val CaseCard.dress: String? get() = dressSummary.trim().takeUnless { it in unknownDress }
+private val CaseCard.initial: String
+    get() = maskedName.trim().let { if (it.isEmpty()) "?" else it.substring(0, it.offsetByCodePoints(0, 1)) }
+
+/**
+ * 디자인 시안 E "한 사람씩 넘기기"의 위젯. 크기와 상관없이 한 번에 한 사람만 크게 보여주고,
+ * 4×2 이상에서는 "다음"으로 넘긴다. 거리와 지도는 없다.
+ */
 @Composable
 private fun WidgetContent(model: WidgetModel, index: Int) {
     val context = LocalContext.current
@@ -160,15 +172,19 @@ private fun WidgetContent(model: WidgetModel, index: Int) {
                 button = "새로 고침" to deepLink(context, "home"),
             )
             is WidgetDisplay.Empty -> Message(
-                title = "근처 실종 신고 없음",
+                title = "근처에서 찾고 있는 사람이 없어요",
                 body = listOfNotNull(display.areaLabel, display.checkedAt?.let { "${time(it)} 확인" }).joinToString(" · ")
                     .ifEmpty { "확인 중이에요" },
                 button = null,
             )
-            is WidgetDisplay.Cards -> when {
-                size.height >= 220.dp -> ListLayout(model, display)
-                size.width >= 220.dp -> WideLayout(model, display, display.cards[index.mod(display.cards.size)])
-                else -> SmallLayout(model, display.cards.first())
+            is WidgetDisplay.Cards -> {
+                val position = index.mod(display.cards.size)
+                val card = display.cards[position]
+                when {
+                    size.height >= 220.dp -> LargeLayout(model, display, card, position)
+                    size.width >= 220.dp -> WideLayout(model, display, card, position)
+                    else -> SmallLayout(model, card)
+                }
             }
         }
     }
@@ -188,129 +204,152 @@ private fun Message(title: String, body: String, button: Pair<String, Action>?) 
 }
 
 @Composable
-private fun Pill(label: String, action: Action, modifier: GlanceModifier = GlanceModifier) {
+private fun Pill(label: String, action: Action, modifier: GlanceModifier = GlanceModifier, dark: Boolean = false) {
     Box(
         modifier = modifier
-            .height(32.dp)
-            .background(WColors.Button)
-            .cornerRadius(16.dp)
+            .height(34.dp)
+            .background(if (dark) WColors.Button2 else WColors.Button)
+            .cornerRadius(17.dp)
             .padding(horizontal = 14.dp)
             .clickable(action),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = style(WColors.ButtonText, 13, bold = true))
+        Text(label, style = style(if (dark) WColors.Text else WColors.ButtonText, 13, bold = true), maxLines = 1)
     }
 }
 
 @Composable
-private fun NowTag() {
-    Box(GlanceModifier.background(WColors.NowBg).cornerRadius(5.dp).padding(horizontal = 6.dp, vertical = 1.dp)) {
-        Text("지금 찾는 중", style = style(WColors.NowText, 11))
+private fun NowTag(day: Int?) {
+    Box(GlanceModifier.background(WColors.NowBg).cornerRadius(11.dp).padding(horizontal = 9.dp, vertical = 2.dp)) {
+        Text(if (day != null && day >= 1) "지금 찾는 중 · ${day}일째" else "지금 찾는 중", style = style(WColors.NowText, 11, bold = true), maxLines = 1)
+    }
+}
+
+private fun dayOfSearch(card: CaseCard, now: Long): Int? = runCatching {
+    val today = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
+    ChronoUnit.DAYS.between(LocalDate.parse(card.occurredOn), today).toInt() + 1
+}.getOrNull()
+
+/** 사진 칸. 사진이 있으면 꽉 채우고, 경찰청 자료에 사진이 없으면 성 한 글자, 아직 못 받았으면 실루엣. */
+@Composable
+private fun Photo(model: WidgetModel, card: CaseCard, modifier: GlanceModifier, initialSize: Int) {
+    val bitmap = model.mediumPhotos[card.id] ?: model.smallPhotos[card.id]
+    when {
+        bitmap != null -> Image(
+            provider = ImageProvider(bitmap),
+            contentDescription = "${card.maskedName} 사진",
+            contentScale = ContentScale.Crop,
+            modifier = modifier.background(WColors.PhotoBg),
+        )
+        card.photoToken == null -> Box(modifier.background(WColors.PhotoBg), contentAlignment = Alignment.Center) {
+            Text(card.initial, style = style(WColors.Initial, initialSize, bold = true))
+        }
+        else -> Image(
+            provider = ImageProvider(R.drawable.widget_silhouette),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier.background(WColors.PhotoBg),
+        )
     }
 }
 
 @Composable
-private fun Photo(model: WidgetModel, card: CaseCard, medium: Boolean, modifier: GlanceModifier) {
-    val bitmap = (if (medium) model.mediumPhotos[card.id] else null) ?: model.smallPhotos[card.id] ?: model.mediumPhotos[card.id]
-    val provider = if (bitmap != null) ImageProvider(bitmap) else ImageProvider(R.drawable.widget_silhouette)
+private fun Fade(resId: Int) {
     Image(
-        provider = provider,
-        contentDescription = "${card.maskedName} 사진",
-        contentScale = ContentScale.Crop,
-        modifier = modifier.background(WColors.PhotoBg).cornerRadius(12.dp),
+        provider = ImageProvider(resId),
+        contentDescription = null,
+        contentScale = ContentScale.FillBounds,
+        modifier = GlanceModifier.fillMaxSize(),
     )
 }
 
-/** 2x2: 사진 1장, 착의 1줄, 동네 */
+/** 2×2: 사진을 꽉 채우고 아래에 이름과 동네. */
 @Composable
 private fun SmallLayout(model: WidgetModel, card: CaseCard) {
     val context = LocalContext.current
-    Column(modifier = GlanceModifier.fillMaxSize().clickable(deepLink(context, "case/${card.id}"))) {
-        Box(GlanceModifier.fillMaxWidth().defaultWeight()) {
-            Photo(model, card, medium = false, modifier = GlanceModifier.fillMaxSize())
-            if (card.isSearchingNow(model.now)) {
-                Box(GlanceModifier.padding(8.dp)) { NowTag() }
-            }
-        }
-        Column(GlanceModifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Text(card.dressSummary, style = style(WColors.Text, 13, bold = true), maxLines = 1)
-            Text("${card.geo.areaLabel} · ${card.ageLabel}", style = style(WColors.Muted, 11), maxLines = 1)
+    Box(modifier = GlanceModifier.fillMaxSize().clickable(deepLink(context, "case/${card.id}"))) {
+        Photo(model, card, GlanceModifier.fillMaxSize(), initialSize = 56)
+        Fade(R.drawable.widget_fade_bottom)
+        Column(GlanceModifier.fillMaxSize().padding(12.dp)) {
+            if (card.isSearchingNow(model.now)) NowTag(null)
+            Spacer(GlanceModifier.defaultWeight())
+            Text("${card.maskedName} ${card.ageAtMissing}세", style = style(WColors.Text, 18, bold = true), maxLines = 1)
+            Text(
+                listOfNotNull(card.geo.areaLabel, card.dress).joinToString(" · "),
+                style = style(WColors.Body, 11),
+                maxLines = 1,
+            )
         }
     }
 }
 
-/** 4x2: 사진, 착의 2줄, 나이·키·동네, "봤어요", "다음" */
+/** 4×2: 왼쪽에 큰 이름과 옷차림, 오른쪽에 사진. "봤어요 182", "다음". */
 @Composable
-private fun WideLayout(model: WidgetModel, display: WidgetDisplay.Cards, card: CaseCard) {
+private fun WideLayout(model: WidgetModel, display: WidgetDisplay.Cards, card: CaseCard, position: Int) {
     val context = LocalContext.current
-    Row(modifier = GlanceModifier.fillMaxSize().padding(14.dp).clickable(deepLink(context, "case/${card.id}"))) {
-        Photo(model, card, medium = true, modifier = GlanceModifier.width(104.dp).fillMaxHeight())
-        Spacer(GlanceModifier.width(14.dp))
-        Column(GlanceModifier.defaultWeight().fillMaxHeight()) {
-            if (display.stale) {
-                Text("확인 지연 · ${display.checkedAt?.let { time(it) } ?: "-"} 정보", style = style(WColors.Body, 11), maxLines = 1)
-            } else if (card.isSearchingNow(model.now)) {
-                NowTag()
-            }
-            Text("${card.maskedName} · ${card.ageLabel}", style = style(WColors.Text, 15, bold = true), maxLines = 1)
-            Text(card.dressSummary, style = style(WColors.Body, 13), maxLines = 2)
-            Text(
-                listOfNotNull(card.heightCm?.let { "${it}cm" }, card.geo.areaLabel).joinToString(" · "),
-                style = style(WColors.Muted, 12),
-                maxLines = 1,
-            )
+    val size = LocalSize.current
+    Box(modifier = GlanceModifier.fillMaxSize().clickable(deepLink(context, "case/${card.id}"))) {
+        Row(GlanceModifier.fillMaxSize()) {
             Spacer(GlanceModifier.defaultWeight())
+            Photo(model, card, GlanceModifier.width(size.width * 0.5f).fillMaxHeight(), initialSize = 52)
+        }
+        Fade(R.drawable.widget_fade_left)
+        Column(GlanceModifier.width(size.width * 0.66f).fillMaxHeight().padding(start = 16.dp, top = 14.dp, bottom = 14.dp)) {
+            when {
+                display.stale -> Text("확인 지연 · ${display.checkedAt?.let { time(it) } ?: "-"} 정보", style = style(WColors.Body, 11), maxLines = 1)
+                card.isSearchingNow(model.now) -> NowTag(dayOfSearch(card, model.now))
+                display.cards.size > 1 -> Text("${position + 1} / ${display.cards.size}", style = style(WColors.Muted, 11, bold = true))
+            }
+            Spacer(GlanceModifier.defaultWeight())
+            Text("${card.maskedName} ${card.ageAtMissing}세", style = style(WColors.Text, 24, bold = true), maxLines = 1)
+            Text(card.dress ?: "옷차림 정보 없음", style = style(if (card.dress != null) WColors.Body else WColors.Muted, 13), maxLines = 1)
+            Text("${card.geo.areaLabel} · ${date(card.occurredOn)}", style = style(WColors.Muted, 11), maxLines = 1)
+            Spacer(GlanceModifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Pill("봤어요 182", deepLink(context, "seen/${card.id}"))
+                if (display.cards.size > 1) {
+                    Spacer(GlanceModifier.width(6.dp))
+                    Pill("다음", actionRunCallback<NextCardAction>(), dark = true)
+                }
+            }
+        }
+    }
+}
+
+/** 4×4: 위에 큰 사진과 이름, 아래에 옷차림과 버튼. */
+@Composable
+private fun LargeLayout(model: WidgetModel, display: WidgetDisplay.Cards, card: CaseCard, position: Int) {
+    val context = LocalContext.current
+    Column(modifier = GlanceModifier.fillMaxSize().clickable(deepLink(context, "case/${card.id}"))) {
+        Box(GlanceModifier.fillMaxWidth().defaultWeight()) {
+            Photo(model, card, GlanceModifier.fillMaxSize(), initialSize = 96)
+            Fade(R.drawable.widget_fade_bottom)
+            Column(GlanceModifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp)) {
+                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    if (card.isSearchingNow(model.now)) NowTag(dayOfSearch(card, model.now))
+                    Spacer(GlanceModifier.defaultWeight())
+                    Text(
+                        if (display.stale) "확인 지연" else if (display.cards.size > 1) "${position + 1} / ${display.cards.size}" else "",
+                        style = style(WColors.Body, 11, bold = true),
+                    )
+                }
+                Spacer(GlanceModifier.defaultWeight())
+                Text("${card.maskedName} ${card.ageLabel}", style = style(WColors.Text, 26, bold = true), maxLines = 1)
+                Text("${card.geo.areaLabel} · ${date(card.occurredOn)}", style = style(WColors.Body, 12), maxLines = 1)
+            }
+        }
+        Column(GlanceModifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp)) {
+            Text(card.dress ?: "옷차림 정보 없음", style = style(if (card.dress != null) WColors.Text else WColors.Muted, 14, bold = card.dress != null), maxLines = 2)
+            Spacer(GlanceModifier.height(10.dp))
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Pill("봤어요 182", deepLink(context, "seen/${card.id}"), GlanceModifier.defaultWeight())
                 if (display.cards.size > 1) {
                     Spacer(GlanceModifier.width(8.dp))
-                    Box(
-                        modifier = GlanceModifier.size(width = 44.dp, height = 32.dp).background(WColors.PhotoBg)
-                            .cornerRadius(16.dp).clickable(actionRunCallback<NextCardAction>()),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("다음", style = style(WColors.Text, 12, bold = true))
-                    }
+                    Pill("다음", actionRunCallback<NextCardAction>(), dark = true)
                 }
             }
+            Spacer(GlanceModifier.height(6.dp))
+            Text("자료 출처: 경찰청", style = style(WColors.Muted, 10))
         }
-    }
-}
-
-/** 4x4: 최대 3명 카드 목록 */
-@Composable
-private fun ListLayout(model: WidgetModel, display: WidgetDisplay.Cards) {
-    val context = LocalContext.current
-    Column(GlanceModifier.fillMaxSize().padding(16.dp)) {
-        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("근처 실종자 ${display.cards.size}명", style = style(WColors.Text, 14, bold = true), modifier = GlanceModifier.defaultWeight())
-            Text(
-                if (display.stale) "확인 지연" else display.checkedAt?.let { time(it) } ?: "",
-                style = style(WColors.Muted, 11),
-            )
-        }
-        Spacer(GlanceModifier.height(8.dp))
-        display.cards.take(3).forEach { card ->
-            Spacer(GlanceModifier.fillMaxWidth().height(1.dp).background(WColors.Line))
-            Row(
-                modifier = GlanceModifier.fillMaxWidth().padding(vertical = 8.dp).clickable(deepLink(context, "case/${card.id}")),
-            ) {
-                Photo(model, card, medium = false, modifier = GlanceModifier.size(width = 56.dp, height = 70.dp))
-                Spacer(GlanceModifier.width(12.dp))
-                Column(GlanceModifier.defaultWeight()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${card.maskedName} · ${card.ageLabel}", style = style(WColors.Text, 14, bold = true))
-                        if (card.isSearchingNow(model.now)) {
-                            Spacer(GlanceModifier.width(6.dp))
-                            NowTag()
-                        }
-                    }
-                    Text(card.dressSummary, style = style(WColors.Body, 12), maxLines = 1)
-                    Text("${card.geo.areaLabel} · ${date(card.occurredOn)}", style = style(WColors.Muted, 11), maxLines = 1)
-                }
-            }
-        }
-        Spacer(GlanceModifier.defaultWeight())
-        Text("자료 출처: 경찰청", style = style(WColors.Muted, 11))
     }
 }
