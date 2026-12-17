@@ -123,7 +123,7 @@ class NearbyViewModel @Inject constructor(
         viewModelScope.launch {
             val s = settings.current()
             if (s.locationMode == LocationMode.CURRENT && s.consentedAt != null) {
-                tracker.currentCoarse()?.let { settings.saveLocation(it, clock.millis()) }
+                tracker.currentCoarse()?.let { settings.saveLocation(it) }
             }
             scheduler.requestSync(SyncReason.APP_OPEN)
         }

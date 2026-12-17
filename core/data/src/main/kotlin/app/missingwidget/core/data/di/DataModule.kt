@@ -49,6 +49,7 @@ object DataModule {
     @Singleton
     fun database(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, AppDatabase.NAME)
+            .addMigrations(AppDatabase.MIGRATION_1_2)
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
 
@@ -93,7 +94,13 @@ object DataModule {
     @Singleton
     fun dataSourceInfo(status: DirectStatusStore, direct: Provider<Safe182DirectApi>): DataSourceInfo {
         val mode = dataMode()
-        return DataSourceInfo(mode, status.status, invalidate = { if (mode == DataMode.DIRECT || mode == DataMode.RELAY) direct.get().invalidate() })
+        val usesDirect = mode == DataMode.DIRECT || mode == DataMode.RELAY
+        return DataSourceInfo(
+            mode,
+            status.status,
+            invalidate = { if (usesDirect) direct.get().invalidate() },
+            clearCache = { if (usesDirect) direct.get().clearAll() else status.reset() },
+        )
     }
 }
 

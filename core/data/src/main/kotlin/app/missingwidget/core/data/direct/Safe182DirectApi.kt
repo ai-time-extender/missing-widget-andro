@@ -74,6 +74,12 @@ class Safe182DirectApi @Inject constructor(
         val sourceAt: Long? = null,
         /** 중계 파일의 ETag. 같으면 다시 받지 않는다. */
         val relayEtag: String? = null,
+        /** 자료를 일부만 받았으면 그 이유(경보 실패, 목록 누락 등). 다 받았으면 null. */
+        val partialReason: String? = null,
+        /** 이 기기가 처음 목록을 받은 시각. 이때 이미 있던 경보는 언제 공개됐는지 모른다. */
+        val baselineAt: Long? = null,
+        /** 응답 안에 들어 있던 사진(base64)의 짧은 해시. 사진이 바뀌면 토큰이 달라진다. */
+        val inlineHashes: Map<String, String> = emptyMap(),
     )
 
     override val isDemo: Boolean = false
@@ -87,6 +93,9 @@ class Safe182DirectApi @Inject constructor(
     private val snapshotFile = File(dir, "records.json")
     private val inlinePhotoDir = File(dir, "inline-photos")
     @Volatile private var snapshot: Snapshot? = null
+
+    /** clearAll이 부를 때마다 늘어난다. 그 전에 시작한 받기는 결과를 저장하지 않는다. */
+    @Volatile private var epoch = 0
     private val zone = ZoneId.of("Asia/Seoul")
 
     override suspend fun nearby(request: NearbyRequest): NearbyResponse {
@@ -94,12 +103,19 @@ class Safe182DirectApi @Inject constructor(
         val now = clock.millis()
         val origin = Origin("direct", "direct", LatLng(request.lat, request.lng))
         val radius = request.radiusKm * 1000
+        var unlocated = 0
         val cards = snap.records.mapNotNull { r ->
-            val point = geocoder.cached(r.area) ?: return@mapNotNull null
-            toCard(r, point, snap.firstSeen[r.id] ?: now, now)
+            val point = geocoder.locate(r.area)
+            if (point == null) {
+                unlocated++
+                return@mapNotNull null
+            }
+            toCard(r, point, snap, now)
         }.filter { Proximity.isNear(origin, it.geo, radius) }
         val sorted = CasePriority.sort(cards, listOf(origin), now, LocalDate.now(clock.withZone(zone))).take(MAX_NEARBY)
-        return NearbyResponse(version = snap.fetchedAt, generatedAt = now, cases = sorted)
+        // 위치를 못 찾은 신고가 있거나 자료 일부만 받았으면 "근처에 없어요"라고 단정하지 않게 알린다.
+        val partial = snap.partialReason != null || unlocated > 0
+        return NearbyResponse(version = snap.fetchedAt, generatedAt = now, cases = sorted, partial = partial)
     }
 
     /** 변경 목록 대신 매번 전체를 다시 맞춘다. 실제 호출은 30분 캐시가 막아 준다. */
@@ -109,10 +125,10 @@ class Safe182DirectApi @Inject constructor(
     override suspend fun caseDetail(id: String): CaseDetail {
         val snap = mutex.withLock { snapshot ?: loadSnapshot() } ?: throw ApiException(404, "없는 건")
         val r = snap.records.firstOrNull { it.id == id } ?: throw ApiException(404, "없는 건")
-        val point = geocoder.cached(r.area) ?: LatLng(0.0, 0.0)
+        val point = geocoder.locate(r.area) ?: AreaPoint(LatLng(0.0, 0.0), 0, dongLevel = false)
         val now = clock.millis()
         return CaseDetail(
-            card = toCard(r, point, snap.firstSeen[r.id] ?: now, now),
+            card = toCard(r, point, snap, now),
             dressFull = r.dressFull,
             bodyFeatures = r.bodyFeatures,
             areaFull = "${r.area} 부근",
@@ -126,7 +142,7 @@ class Safe182DirectApi @Inject constructor(
         val result = runCatching {
             val raw = withContext(Dispatchers.IO) {
                 if (token.startsWith(INLINE_PREFIX)) {
-                    val f = File(inlinePhotoDir, token.removePrefix(INLINE_PREFIX))
+                    val f = File(inlinePhotoDir, token.removePrefix(INLINE_PREFIX).substringBefore('#'))
                     Base64.decode(f.readText(), Base64.DEFAULT)
                 } else {
                     client.newCall(Request.Builder().url(token).get().build()).execute().use { response ->
@@ -150,6 +166,18 @@ class Safe182DirectApi @Inject constructor(
 
     override suspend fun config(): RemoteConfig = RemoteConfig()
 
+    /**
+     * "이 기기의 모든 데이터 삭제": 받아 둔 목록, 응답 안 사진, 동네 좌표, 상태를 메모리와 파일에서 모두 지운다.
+     * 진행 중인 받기는 기다리지 않고, epoch를 올려 그 결과가 다시 저장되지 않게 한다.
+     */
+    suspend fun clearAll() {
+        epoch++
+        snapshot = null
+        withContext(Dispatchers.IO) { dir.deleteRecursively() }
+        geocoder.clear()
+        statusStore.reset()
+    }
+
     /** "지금 다시 받기": 다음 동기화에서 캐시를 건너뛴다. */
     fun invalidate() {
         snapshot = snapshot?.copy(fetchedAt = 0L) ?: loadSnapshot()?.copy(fetchedAt = 0L)
@@ -158,10 +186,21 @@ class Safe182DirectApi @Inject constructor(
     /** 서버가 없으므로 동의 기록은 기기 안에만 남는다. */
     override suspend fun recordConsent(record: ConsentRecord) = Unit
 
-    private fun toCard(r: Safe182Record, point: LatLng, firstSeenAt: Long, now: Long): CaseCard {
+    private fun toCard(r: Safe182Record, point: AreaPoint, snap: Snapshot, now: Long): CaseCard {
+        val firstSeenAt = snap.firstSeen[r.id] ?: now
         val occurred = runCatching { LocalDate.parse(r.occurredOn) }.getOrNull()
+        val occurredAt = occurred?.atStartOfDay(zone)?.toInstant()?.toEpochMilli()
         val byDate = occurred?.plusDays(SEARCHING_DAYS)?.atStartOfDay(zone)?.toInstant()?.toEpochMilli()
-        val byAlert = if (r.fromAlert) firstSeenAt + ALERT_SEARCHING_MS else null
+        // 경보는 공개 시각을 모른다. 이 기기가 목록을 받기 시작한 뒤 새로 나타난 경보만 처음 본 때부터 48시간,
+        // 처음 받을 때 이미 있던 경보는 발생일부터 48시간으로 본다(새로 설치하면 지난 경보가 "찾는 중"이 되지 않게).
+        val baseline = snap.baselineAt ?: snap.firstSeen.values.minOrNull()
+        val seenLive = baseline != null && firstSeenAt > baseline
+        val byAlert = when {
+            !r.fromAlert -> null
+            seenLive -> firstSeenAt + ALERT_SEARCHING_MS
+            else -> occurredAt?.plus(ALERT_SEARCHING_MS)
+        }
+        val inlineHash = snap.inlineHashes[r.id]
         return CaseCard(
             id = r.id,
             name = r.name,
@@ -174,13 +213,15 @@ class Safe182DirectApi @Inject constructor(
             dressSummary = Safe182Parser.shortSummary(r.dressFull),
             heightCm = r.heightCm,
             geo = CaseGeo(
-                lat = point.lat,
-                lng = point.lng,
+                lat = point.point.lat,
+                lng = point.point.lng,
                 grade = GeoGrade.C,
-                uncertaintyMeters = if (r.dongLevel) GeoGrade.C.defaultUncertaintyMeters else SIGUNGU_UNCERTAINTY_M,
+                // 발생장소가 시군구까지만 있거나, 동을 못 찾아 시군구·읍면 중심을 쓰면 넓게 본다.
+                uncertaintyMeters = if (r.dongLevel) point.uncertaintyMeters else maxOf(point.uncertaintyMeters, SIGUNGU_UNCERTAINTY_M),
                 areaLabel = r.areaLabel,
             ),
             photoToken = when {
+                inlineHash != null && File(inlinePhotoDir, r.id).exists() -> "$INLINE_PREFIX${r.id}#$inlineHash"
                 File(inlinePhotoDir, r.id).exists() -> INLINE_PREFIX + r.id
                 else -> r.photoUrl
             },
@@ -188,6 +229,7 @@ class Safe182DirectApi @Inject constructor(
     }
 
     private suspend fun refreshIfStale(): Snapshot = mutex.withLock {
+        val startEpoch = epoch
         val now = clock.millis()
         val current = snapshot ?: loadSnapshot()
         val refreshMs = if (viaRelay) RELAY_REFRESH_MS else REFRESH_MS
@@ -197,42 +239,60 @@ class Safe182DirectApi @Inject constructor(
         try {
             val fetched = if (viaRelay) fetchRelay(current?.takeIf { it.relayEtag != null }) else fetchDirect()
             if (viaRelay) checkRelayAge(fetched?.sourceAt ?: current?.sourceAt, now)
+            if (epoch != startEpoch) throw IOException("받는 사이 기기 자료를 모두 지웠어요")
             if (fetched == null) {
-                // 중계 자료가 지난번과 같다(304). 받은 시각만 새로 적는다.
+                // 중계 자료가 지난번과 같다(304). 받은 시각만 새로 적고, 못 찾은 동네는 다시 찾아본다.
                 val same = current!!.copy(fetchedAt = now)
+                geocoder.resolve(same.records.map { it.area }, budget = GEOCODE_BUDGET)
                 snapshot = same
                 saveSnapshot(same)
-                statusStore.update { it.copy(lastSuccessAt = now, lastError = null) }
+                updateStatus(same, now, located = countLocated(same.records))
                 return@withLock same
             }
             val missing = fetched.missing
             val alerts = fetched.alerts
-            val alertError = fetched.alertError
 
             val merged = LinkedHashMap<String, Safe182Record>()
             (alerts.records + missing.records).forEach { r -> merged.putIfAbsent(r.id, r) }
             val records = merged.values.sortedByDescending { it.occurredOn }.take(MAX_RECORDS)
-            writeInlinePhotos(missing.inline + alerts.inline, records.mapTo(HashSet()) { it.id })
+            val inlineHashes = writeInlinePhotos(missing.inline + alerts.inline, records.mapTo(HashSet()) { it.id })
 
             geocoder.resolve(records.map { it.area }, budget = GEOCODE_BUDGET)
-            var located = 0
-            records.forEach { if (geocoder.cached(it.area) != null) located++ }
+            val located = countLocated(records)
+
+            // 끝까지 받지 못했으면 이유를 남긴다. 화면은 "일부만 확인"으로 보이고 "근처에 없어요"라고 단정하지 않는다.
+            val skipped = missing.raw + alerts.raw - missing.records.size - alerts.records.size
+            val partialReason = listOfNotNull(
+                fetched.alertError?.let { "실종경보 목록을 받지 못했어요" },
+                missing.incomplete?.let { "실종 목록: $it" },
+                alerts.incomplete?.let { "실종경보: $it" },
+                (merged.size - records.size).takeIf { it > 0 }?.let { "최근 ${MAX_RECORDS}건만 남기고 ${it}건은 뺐어요" },
+                skipped.takeIf { it > 0 }?.let { "주소나 날짜를 읽지 못한 신고 ${it}건" },
+            ).joinToString(" · ").ifEmpty { null }
+            // 위치를 못 찾은 신고는 나중에 찾을 수 있어 근처를 고를 때마다 다시 센다(nearby).
 
             val firstSeen = records.associate { it.id to (current?.firstSeen?.get(it.id) ?: now) }
-            val next = Snapshot(fetchedAt = now, records = records, firstSeen = firstSeen, sourceAt = fetched.sourceAt, relayEtag = fetched.etag)
+            val next = Snapshot(
+                fetchedAt = now,
+                records = records,
+                firstSeen = firstSeen,
+                sourceAt = fetched.sourceAt,
+                relayEtag = fetched.etag,
+                partialReason = partialReason,
+                baselineAt = current?.baselineAt ?: current?.firstSeen?.values?.minOrNull() ?: now,
+                inlineHashes = inlineHashes,
+            )
+            if (epoch != startEpoch) throw IOException("받는 사이 기기 자료를 모두 지웠어요")
             snapshot = next
             saveSnapshot(next)
+            updateStatus(next, now, located)
             statusStore.update {
                 it.copy(
-                    lastSuccessAt = now,
                     received = records.size,
                     alerts = alerts.records.size,
-                    skipped = missing.raw + alerts.raw - missing.records.size - alerts.records.size,
-                    located = located,
-                    notLocated = records.size - located,
+                    skipped = skipped,
                     withPhoto = records.count { r -> r.photoUrl != null || File(inlinePhotoDir, r.id).exists() },
-                    lastError = null,
-                    alertError = alertError,
+                    alertError = fetched.alertError,
                     fields = (missing.fields + alerts.fields).distinct().sorted(),
                 )
             }
@@ -246,7 +306,32 @@ class Safe182DirectApi @Inject constructor(
         }
     }
 
-    private class FetchResult(val records: List<Safe182Record>, val raw: Int, val fields: List<String>, val inline: Map<String, String>)
+    private suspend fun countLocated(records: List<Safe182Record>): Int = records.count { geocoder.locate(it.area) != null }
+
+    private fun updateStatus(snap: Snapshot, now: Long, located: Int) {
+        val notLocated = snap.records.size - located
+        statusStore.update {
+            it.copy(
+                lastSuccessAt = now,
+                located = located,
+                notLocated = notLocated,
+                lastError = null,
+                partialReason = listOfNotNull(
+                    snap.partialReason,
+                    notLocated.takeIf { n -> n > 0 }?.let { n -> "위치를 찾지 못한 신고 ${n}건" },
+                ).joinToString(" · ").ifEmpty { null },
+            )
+        }
+    }
+
+    private class FetchResult(
+        val records: List<Safe182Record>,
+        val raw: Int,
+        val fields: List<String>,
+        val inline: Map<String, String>,
+        /** 끝까지 받지 못했으면 그 이유. */
+        val incomplete: String? = null,
+    )
 
     private class Fetched(
         val missing: FetchResult,
@@ -298,15 +383,21 @@ class Safe182DirectApi @Inject constructor(
             ?: throw Safe182Exception("RELAY", "중계 자료에 받은 시각이 없어요")
         val missing = (root["missing"] as? JsonObject)?.let { parseRelayPage(it, alert = false) }
             ?: throw Safe182Exception("RELAY", "중계 자료에 실종 목록이 없어요")
-        val alerts = (root["alerts"] as? JsonObject)?.let { parseRelayPage(it, alert = true) }
-            ?: FetchResult(emptyList(), 0, emptyList(), emptyMap())
-        val alertError = (root["alertError"] as? JsonPrimitive)?.contentOrNull
+        var alertError = (root["alertError"] as? JsonPrimitive)?.contentOrNull
+        val alertsPage = root["alerts"] as? JsonObject
+        // 경보 목록이 없거나 읽지 못하면 실종 목록은 쓰고 경보만 실패로 남긴다(화면은 "일부만 확인").
+        val alerts = runCatching { alertsPage?.let { parseRelayPage(it, alert = true) } }
+            .getOrElse { e -> alertError = describe(e); null }
+            ?: FetchResult(emptyList(), 0, emptyList(), emptyMap()).also { if (alertError == null) alertError = "중계 자료에 실종경보 목록이 없어요" }
         return Fetched(missing, alerts, alertError, sourceAt = sourceAt, etag = etag)
     }
 
+    /** 중계는 경찰청 쪽들을 합친 한 쪽이다. 총건수보다 적거나 중계가 "일부만"이라고 적었으면 일부로 본다. */
     private fun parseRelayPage(page: JsonObject, alert: Boolean): FetchResult {
         val parsed = Safe182Parser.parse(page.toString(), fromAlert = alert)
-        return FetchResult(parsed.records, parsed.rawCount, parsed.fieldNames, parsed.inlinePhotos)
+        val collected = Safe182Collector(pageSize = Int.MAX_VALUE, maxPages = 1).apply { add(parsed) }.finish()
+        val relayNote = (page["incomplete"] as? JsonPrimitive)?.contentOrNull
+        return FetchResult(collected.records, collected.rawRows, collected.fields, collected.inline, relayNote ?: collected.incomplete)
     }
 
     /** 중계가 멈춰 자료가 오래되면 실패로 올려, 위젯이 "확인 지연"을 보이게 한다. */
@@ -317,11 +408,9 @@ class Safe182DirectApi @Inject constructor(
     }
 
     private suspend fun fetchAll(url: String, alert: Boolean, params: FormBody.Builder.() -> Unit): FetchResult {
-        val records = mutableListOf<Safe182Record>()
-        val inline = mutableMapOf<String, String>()
-        var fields = emptyList<String>()
-        var raw = 0
-        for (page in 1..MAX_PAGES) {
+        val collector = Safe182Collector(PAGE_SIZE, MAX_PAGES)
+        var page = 1
+        while (true) {
             val body = FormBody.Builder()
                 .add("esntlId", BuildConfig.SAFE182_ESNTL_ID)
                 .add("authKey", BuildConfig.SAFE182_AUTH_KEY)
@@ -335,22 +424,26 @@ class Safe182DirectApi @Inject constructor(
                     response.body.string()
                 }
             }
-            val parsed = Safe182Parser.parse(text, fromAlert = alert)
-            if (fields.isEmpty()) fields = parsed.fieldNames
-            records += parsed.records
-            inline += parsed.inlinePhotos
-            raw += parsed.rawCount
-            val total = parsed.totalCount
-            if (parsed.rawCount < PAGE_SIZE || (total != null && raw >= total)) break
+            if (!collector.add(Safe182Parser.parse(text, fromAlert = alert))) break
+            page++
         }
-        return FetchResult(records, raw, fields, inline)
+        val c = collector.finish()
+        return FetchResult(c.records, c.rawRows, c.fields, c.inline, c.incomplete)
     }
 
-    private fun writeInlinePhotos(photos: Map<String, String>, keep: Set<String>) {
+    /** 응답 안의 사진을 파일로 둔다. 건 ID → 내용의 짧은 해시(사진이 바뀌면 토큰도 바뀌게)를 돌려준다. */
+    private fun writeInlinePhotos(photos: Map<String, String>, keep: Set<String>): Map<String, String> {
         inlinePhotoDir.mkdirs()
-        photos.filterKeys { it in keep }.forEach { (id, b64) -> runCatching { File(inlinePhotoDir, id).writeText(b64) } }
-        inlinePhotoDir.listFiles()?.filter { it.name !in keep }?.forEach { it.delete() }
+        val hashes = HashMap<String, String>()
+        photos.filterKeys { it in keep }.forEach { (id, b64) ->
+            runCatching { File(inlinePhotoDir, id).writeText(b64) }.onSuccess { hashes[id] = shortHash(b64) }
+        }
+        inlinePhotoDir.listFiles()?.filter { it.name !in keep || it.name !in photos }?.forEach { it.delete() }
+        return hashes
     }
+
+    private fun shortHash(text: String): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).take(6).joinToString("") { "%02x".format(it) }
 
     private fun downscale(bytes: ByteArray, maxPx: Int): ByteArray? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -403,10 +496,12 @@ class Safe182DirectApi @Inject constructor(
         private const val MISSING_URL = "https://www.safe182.go.kr/api/lcm/findChildList.do"
         private const val ALERT_URL = "https://www.safe182.go.kr/api/lcm/amberList.do"
         private const val PAGE_SIZE = 100
-        private const val MAX_PAGES = 5
-        private const val MAX_RECORDS = 600
+        /** 쪽 상한. 30분마다 돌면 하루 최대 48 × 10 = 480회로 안전Dream API별 일일 한도(1,000회) 안이다. */
+        private const val MAX_PAGES = 10
+        private const val MAX_RECORDS = 1000
         private const val MAX_NEARBY = 10
-        private const val GEOCODE_BUDGET = 150
+        /** 목록에 없는 동네만 폰 주소 변환에 묻는다. 한 번에 너무 오래 걸리지 않게 줄여 둔다. */
+        private const val GEOCODE_BUDGET = 40
         private const val REFRESH_MS = 30 * 60 * 1000L
         /** 중계는 30분마다 새로 올라온다. 받는 쪽은 10분 캐시 + ETag로 같은 파일을 다시 받지 않는다. */
         private const val RELAY_REFRESH_MS = 10 * 60 * 1000L

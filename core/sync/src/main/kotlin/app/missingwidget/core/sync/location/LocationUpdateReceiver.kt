@@ -3,11 +3,9 @@ package app.missingwidget.core.sync.location
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import app.missingwidget.core.model.LatLng
 import app.missingwidget.core.model.LocationMode
 import app.missingwidget.core.model.LocationPolicy
 import app.missingwidget.core.model.SyncReason
-import app.missingwidget.core.model.coarse
 import app.missingwidget.core.sync.SyncEntryPoint
 import com.google.android.gms.location.LocationResult
 import kotlinx.coroutines.CoroutineScope
@@ -19,16 +17,17 @@ import kotlinx.coroutines.launch
 class LocationUpdateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION) return
-        val location = LocationResult.extractResult(intent)?.lastLocation ?: return
+        val location = LocationResult.extractResult(intent)?.lastLocation?.let { LocationTracker.toStored(it) } ?: return
         val entry = SyncEntryPoint.get(context)
         val pending = goAsync()
         scope.launch {
             try {
                 val settings = entry.settings()
                 val current = settings.current()
-                if (current.locationMode != LocationMode.CURRENT) return@launch
-                val point = LatLng(location.latitude, location.longitude).coarse()
-                settings.saveLocation(point, entry.clock().millis())
+                if (current.locationMode != LocationMode.CURRENT || current.consentedAt == null) return@launch
+                val point = location.point
+                // 저장할 때 동의 여부를 다시 확인한다(철회와 겹쳐도 위치를 다시 쓰지 않음).
+                settings.saveLocation(location)
                 if (LocationPolicy.movedEnough(current.lastNearbyPoint, point)) {
                     entry.scheduler().requestSync(SyncReason.LOCATION_MOVED)
                 }

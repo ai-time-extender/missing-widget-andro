@@ -24,6 +24,11 @@ data class NearbyResponse(
     val version: Long,
     val generatedAt: Long,
     val cases: List<CaseCard>,
+    /**
+     * 원천 자료를 일부만 확인했다(실종경보 받기 실패, 목록 일부 누락, 위치를 못 찾은 신고 등).
+     * 이때 "근처에 없어요"라고 단정하지 않는다. 서버 응답에 없으면 false.
+     */
+    val partial: Boolean = false,
 )
 
 /** 변경 피드의 추가 건. 위치는 대략 좌표만 담는다. */
