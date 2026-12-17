@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.missingwidget.core.model.CaseCard
 import app.missingwidget.core.model.PhotoFrame
+import app.missingwidget.core.model.WidgetDisplay
 import app.missingwidget.core.ui.CasePicture
 import app.missingwidget.core.ui.ChoiceChips
 import app.missingwidget.core.ui.DemoBanner
@@ -138,6 +139,11 @@ fun NearbyScreen(
                     },
                 )
             }
+            // 카드가 있어도 자료가 오래됐거나 일부만 확인됐으면 한 줄로 알린다.
+            statusNotice(state)?.let { text ->
+                Spacer(Modifier.height(8.dp))
+                Notice(text = text, action = "다시 확인", onAction = viewModel::refresh)
+            }
             if (state.showWidgetCard) {
                 Spacer(Modifier.height(8.dp))
                 WidgetHint(onAdd = viewModel::requestPin)
@@ -152,11 +158,29 @@ fun NearbyScreen(
                 body = "위치 권한을 켜거나 설정에서 동네를 저장해 주세요.",
                 action = "설정으로" to onOpenSettings,
             )
-            cards.isEmpty() -> EmptyBox(
-                title = "근처에서 찾고 있는 사람이 없어요",
-                body = "반경 ${state.radiusKm}km 안의 실종 신고가 없어요.\n${checkedLabel(state.checkedAt)} 확인 · 자료 출처: 경찰청",
-                action = null,
-            )
+            // "없어요"는 끝까지 정상으로 확인했을 때만. 받기 실패·확인 중·일부만 확인은 따로 말한다.
+            cards.isEmpty() -> when (val d = state.display) {
+                is WidgetDisplay.Checking -> EmptyBox(
+                    title = "근처 신고를 확인하고 있어요",
+                    body = "지금 동네와 반경으로 경찰청 자료를 받고 있어요.\n인터넷에 연결되어 있으면 곧 보여 드려요.",
+                    action = null,
+                )
+                is WidgetDisplay.Unavailable, WidgetDisplay.PhotosHidden -> EmptyBox(
+                    title = "현재 최신 실종 신고 정보를 확인할 수 없어요",
+                    body = "근처에 신고가 없다는 뜻이 아니에요. 인터넷 연결을 확인해 주세요.\n마지막 확인: ${checkedLabel(state.checkedAt)}",
+                    action = "다시 확인" to viewModel::refresh,
+                )
+                is WidgetDisplay.Empty -> if (d.partial) {
+                    EmptyBox(
+                        title = "일부 신고만 확인했어요",
+                        body = "확인된 신고 중엔 반경 ${state.radiusKm}km 안에 없어요. 위치를 찾지 못했거나 받지 못한 신고가 있을 수 있어요.\n${checkedLabel(state.checkedAt)} 확인 · 자료 출처: 경찰청",
+                        action = "다시 확인" to viewModel::refresh,
+                    )
+                } else {
+                    NoneNearby(state)
+                }
+                else -> NoneNearby(state)
+            }
             else -> CasePager(
                 pager = pager,
                 cards = cards,
@@ -256,6 +280,27 @@ private fun CaseActions(count: Int, page: Int, onSeen: () -> Unit, onOpen: () ->
         }
         Spacer(Modifier.height(10.dp))
         SourceFooter(footer)
+    }
+}
+
+@Composable
+private fun NoneNearby(state: NearbyUiState) {
+    EmptyBox(
+        title = "근처에서 찾고 있는 사람이 없어요",
+        body = "반경 ${state.radiusKm}km 안의 실종 신고가 없어요.\n${checkedLabel(state.checkedAt)} 확인 · 자료 출처: 경찰청",
+        action = null,
+    )
+}
+
+/** 카드가 보일 때 위에 띄우는 한 줄. 정상이면 null. */
+private fun statusNotice(state: NearbyUiState): String? {
+    if (state.cards.isEmpty()) return null
+    if (state.photosHidden) return "하루 넘게 새 자료를 받지 못해 사진을 가렸어요. 이미 찾은 사람이 있을 수 있어요."
+    val d = state.display as? WidgetDisplay.Cards ?: return null
+    return when {
+        d.stale -> "최신 자료를 받지 못했어요. ${checkedLabel(state.checkedAt)} 기준 목록이에요."
+        d.partial -> "일부 신고만 확인했어요. 위치를 찾지 못한 신고는 빠졌을 수 있어요."
+        else -> null
     }
 }
 

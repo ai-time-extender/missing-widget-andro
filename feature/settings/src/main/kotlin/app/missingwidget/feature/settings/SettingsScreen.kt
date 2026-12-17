@@ -240,6 +240,7 @@ private fun DataSourceCard(mode: DataMode, status: DirectStatus, onRefetch: () -
                 status.lastPhotoError?.let { StatusLine("사진 오류", it) }
                 status.lastError?.let { StatusLine("오류", it, error = true) }
                 status.alertError?.let { StatusLine("실종경보 오류", it, error = true) }
+                status.partialReason?.let { StatusLine("일부만 확인", it, error = true) }
                 if (!status.geocoderAvailable) StatusLine("주소 변환", "이 폰에서는 쓸 수 없어요", error = true)
                 if (status.fields.isNotEmpty()) {
                     Text("받은 항목: ${status.fields.joinToString(", ")}", style = MaterialTheme.typography.labelSmall, color = MwColors.Subtle)

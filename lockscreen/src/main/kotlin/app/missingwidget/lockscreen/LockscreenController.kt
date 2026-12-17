@@ -9,9 +9,11 @@ import app.missingwidget.core.data.repo.SyncStateRepository
 import app.missingwidget.core.data.repo.WallpaperStateRepository
 import app.missingwidget.core.data.settings.SettingsRepository
 import app.missingwidget.core.data.surface.SurfaceRefresher
+import app.missingwidget.core.model.CaseCard
 import app.missingwidget.core.model.CasePriority
 import app.missingwidget.core.model.LocationPolicy
 import app.missingwidget.core.model.PhotoSize
+import app.missingwidget.core.model.Proximity
 import app.missingwidget.core.model.RestoreMode
 import app.missingwidget.core.model.SyncReason
 import app.missingwidget.core.model.WallpaperAction
@@ -55,17 +57,24 @@ class LockscreenController @Inject constructor(
         val s = settings.current()
         val state = wallpaperState.get()
         val sync = syncState.get()
-        // 잠금화면은 기준점 하나(현재 위치 또는 첫 동네)만 본다.
+        // 잠금화면은 기준점 하나(현재 위치 또는 첫 동네)만 본다. 동네·반경을 바꾼 직후에도 예전 지역 카드를 쓰지 않게
+        // 지금 기준점 반경 안의 카드만 남긴다.
         val origin = LocationPolicy.resolve(s, now).primary.take(1)
-        val sorted = if (origin.isEmpty()) emptyList() else CasePriority.sort(cases.forOrigins(origin.map { it.key }), origin, now, today)
+        val sorted = if (origin.isEmpty()) {
+            emptyList()
+        } else {
+            CasePriority.sort(Proximity.nearAny(cases.forOrigins(origin.map { it.key }), origin, s.radiusKm * 1000), origin, now, today)
+        }
+        val top = sorted.firstOrNull()
         val action = WallpaperPolicy.decide(
             state = state,
             enabled = s.lockscreenEnabled,
-            topCaseId = sorted.firstOrNull()?.id,
+            topCaseId = top?.id,
             activeCaseIds = sorted.mapTo(HashSet()) { it.id },
             lastSuccessAt = sync.lastSuccessAt,
             now = now,
             today = today.toString(),
+            topSignature = top?.let { signature(it) },
         )
         when (action) {
             WallpaperAction.Keep -> Unit
@@ -87,9 +96,21 @@ class LockscreenController @Inject constructor(
                     wallpaper.setBitmap(bitmap, null, false, WallpaperManager.FLAG_LOCK)
                 }
                 bitmap.recycle()
-                wallpaperState.put(WallpaperPolicy.afterShow(state, card.id, now, today.toString()))
+                wallpaperState.put(WallpaperPolicy.afterShow(state, card.id, now, today.toString(), signature(card)))
             }
         }
+    }
+
+    /**
+     * 잠금화면에 그린 내용의 지문: 카드 글(이름·나이·성별·옷차림·동네)과 사진 파일.
+     * 같은 건이라도 경찰청이 내용이나 사진을 정정하면 달라져 다시 그린다.
+     */
+    private fun signature(card: CaseCard): String {
+        val photo = cases.photoFile(card.id, PhotoSize.LARGE)
+        return listOf(
+            card.headline, card.knownDress, card.geo.areaLabel, card.occurredOn, card.photoToken,
+            photo?.path, photo?.length(),
+        ).joinToString("|").hashCode().toString(16)
     }
 
     /** 동의 철회, 전체 숨김, 데이터 삭제 때. 보이던 카드가 있으면 바로 되돌린다. */
