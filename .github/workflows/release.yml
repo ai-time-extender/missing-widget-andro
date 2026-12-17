@@ -71,7 +71,8 @@ jobs:
             echo "::warning::서명 키 비밀값이 없어 서명 없이 빌드만 확인합니다"
             exit 0
           fi
-          echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          # 붙여 넣을 때 딸려 온 공백·줄바꿈은 무시한다.
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/release.p12"
           echo "RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
 
       # 동네 정하기에 쓰는 전국 행정동 목록(통계청 SGIS · vuski/admdongkor, CC BY 4.0)을 앱에 넣는다.

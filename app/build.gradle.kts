@@ -32,7 +32,8 @@ android {
     // 배포용 서명 키는 저장소에 두지 않는다. 릴리스 워크플로가 Actions 비밀값(RELEASE_KEYSTORE_BASE64,
     // RELEASE_KEYSTORE_PASSWORD)을 파일로 풀어 RELEASE_KEYSTORE_PATH로 넘긴다. 없으면 서명 없는 릴리스 APK가 나온다.
     val releaseKeystore = providers.environmentVariable("RELEASE_KEYSTORE_PATH").orNull?.let { file(it) }?.takeIf { it.exists() }
-    val releasePassword = providers.environmentVariable("RELEASE_KEYSTORE_PASSWORD").orNull?.takeIf { it.isNotEmpty() }
+    // 붙여 넣을 때 딸려 온 줄바꿈·공백은 비밀번호가 아니므로 떼어 낸다.
+    val releasePassword = providers.environmentVariable("RELEASE_KEYSTORE_PASSWORD").orNull?.trim()?.takeIf { it.isNotEmpty() }
     signingConfigs {
         getByName("debug") {
             storeFile = file("debug.keystore")
