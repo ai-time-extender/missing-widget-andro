@@ -35,7 +35,7 @@ class DemoMissingApi(private val clock: Clock) : MissingApi {
         return listOf(
             CaseDetail(
                 card = CaseCard(
-                    id = "demo-1", maskedName = "김○○", ageAtMissing = 8, sex = Sex.MALE,
+                    id = "demo-1", name = "김하늘", ageAtMissing = 8, sex = Sex.MALE,
                     occurredOn = daysAgo(1), firstSeenAt = now - 80 * 60 * 1000L, searchingNowUntil = now + 100 * 60 * 1000L,
                     dressSummary = "노란 우비, 남색 바지, 분홍 운동화", heightCm = 125,
                     geo = CaseGeo(37.5560, 126.9020, GeoGrade.B, sigunguCode = "11440", areaLabel = "망원동 부근"),
@@ -46,7 +46,7 @@ class DemoMissingApi(private val clock: Clock) : MissingApi {
             ),
             CaseDetail(
                 card = CaseCard(
-                    id = "demo-2", maskedName = "이○○", ageAtMissing = 79, sex = Sex.FEMALE,
+                    id = "demo-2", name = "이순자", ageAtMissing = 79, sex = Sex.FEMALE,
                     occurredOn = daysAgo(3), firstSeenAt = now - 50 * hour,
                     dressSummary = "회색 패딩, 검은 바지, 갈색 지팡이", heightCm = 152,
                     geo = CaseGeo(37.5550, 126.9190, GeoGrade.C, sigunguCode = "11440", areaLabel = "서교동 부근"),
@@ -57,7 +57,7 @@ class DemoMissingApi(private val clock: Clock) : MissingApi {
             ),
             CaseDetail(
                 card = CaseCard(
-                    id = "demo-3", maskedName = "박○○", ageAtMissing = 34, sex = Sex.MALE,
+                    id = "demo-3", name = "박민수", ageAtMissing = 34, sex = Sex.MALE,
                     occurredOn = daysAgo(6), firstSeenAt = now - 140 * hour,
                     dressSummary = "남색 후드티, 청바지, 흰 운동화", heightCm = 176,
                     geo = CaseGeo(37.5490, 126.9120, GeoGrade.B, sigunguCode = "11440", areaLabel = "합정동 부근"),

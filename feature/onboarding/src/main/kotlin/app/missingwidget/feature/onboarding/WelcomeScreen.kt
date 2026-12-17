@@ -135,7 +135,7 @@ private fun SampleWidget() {
                 modifier = Modifier.background(MwColors.DarkNowBg, RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 1.dp),
             )
             Spacer(Modifier.weight(1f))
-            Text("김○○ 8세", style = MaterialTheme.typography.headlineSmall, color = MwColors.Surface)
+            Text("김하늘 8세", style = MaterialTheme.typography.headlineSmall, color = MwColors.Surface)
             Text("노란 우비, 남색 바지", style = MaterialTheme.typography.bodySmall, color = MwColors.DarkText, maxLines = 1)
             Text("망원동 부근 · 12월 16일", style = MaterialTheme.typography.labelSmall, color = MwColors.DarkMuted)
         }

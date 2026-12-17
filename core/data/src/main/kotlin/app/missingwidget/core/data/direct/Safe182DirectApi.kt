@@ -147,7 +147,7 @@ class Safe182DirectApi @Inject constructor(
         val byAlert = if (r.fromAlert) firstSeenAt + ALERT_SEARCHING_MS else null
         return CaseCard(
             id = r.id,
-            maskedName = r.maskedName,
+            name = r.name,
             ageAtMissing = r.ageAtMissing,
             ageNow = r.ageNow,
             sex = r.sex,

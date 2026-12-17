@@ -1,7 +1,7 @@
 package app.missingwidget.core.data.direct
 
-import app.missingwidget.core.model.NameMasking
 import app.missingwidget.core.model.Sex
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -12,13 +12,14 @@ import java.security.MessageDigest
 import java.time.LocalDate
 
 /**
- * 안전Dream 한 건을 앱에서 쓸 모양으로 바꾼 것. 이름은 여기서 바로 가리고 원래 이름은 남기지 않는다.
+ * 안전Dream 한 건을 앱에서 쓸 모양으로 바꾼 것. 이름은 경찰청 자료의 성명을 그대로 쓴다.
  * 대상 구분(아동·장애인·치매)은 낙인 방지를 위해 담지 않는다.
  */
 @Serializable
 data class Safe182Record(
     val id: String,
-    val maskedName: String,
+    /** 기기에 저장한 예전 파일(records.json)도 읽히도록 저장 이름은 그대로 둔다. */
+    @SerialName("maskedName") val name: String,
     val ageAtMissing: Int,
     val ageNow: Int? = null,
     val sex: Sex = Sex.UNKNOWN,
@@ -57,6 +58,7 @@ class Safe182Exception(val code: String, message: String) : Exception(message)
  * 값이 없거나 형식이 달라도 건을 최대한 살리고, 못 쓰는 건은 건너뛴다.
  */
 object Safe182Parser {
+    const val UNKNOWN_NAME = "이름 미상"
     private val json = Json { ignoreUnknownKeys = true }
     private const val PHOTO_BASE = "https://www.safe182.go.kr/api/lcm/imgView.do?msspsnIdntfccd="
     private val dongToken = Regex("^[가-힣0-9·.]+(동|읍|면|리|가)$")
@@ -96,7 +98,7 @@ object Safe182Parser {
         val photoUrl = photoUrl(item) ?: code?.let { PHOTO_BASE + it }
         return Safe182Record(
             id = id,
-            maskedName = NameMasking.mask(name),
+            name = name.trim().ifEmpty { UNKNOWN_NAME },
             ageAtMissing = ageAtMissing,
             ageNow = ageNow?.takeIf { it != ageAtMissing },
             sex = sex(item.str("sexdstnDscd")),

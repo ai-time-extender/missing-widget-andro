@@ -97,7 +97,7 @@ fun CasePicture(
     when {
         file != null && file.exists() -> AsyncImage(
             model = file,
-            contentDescription = "${card.maskedName} 사진",
+            contentDescription = "${card.name} 사진",
             contentScale = ContentScale.Crop,
             modifier = shaped.background(MwColors.PhotoBg),
         )
@@ -212,9 +212,9 @@ private val unknownDress = setOf("", "옷차림 정보 없음", "불상", "미�
 val CaseCard.knownDress: String?
     get() = dressSummary.trim().takeUnless { it in unknownDress }
 
-/** 사진이 없을 때 크게 쓰는 성 한 글자. "김○○" → "김" */
+/** 사진이 없을 때 크게 쓰는 성 한 글자. "홍길동" → "홍" */
 val CaseCard.initial: String
-    get() = maskedName.trim().let { if (it.isEmpty()) "?" else it.substring(0, it.offsetByCodePoints(0, 1)) }
+    get() = name.trim().let { if (it.isEmpty() || it == "이름 미상") "?" else it.substring(0, it.offsetByCodePoints(0, 1)) }
 
 /** 미리보기와 사진 영역 비율을 맞추기 위한 기본 크기. */
 val PhotoAspect = Size(3f, 4f)

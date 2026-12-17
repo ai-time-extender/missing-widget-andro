@@ -17,13 +17,14 @@ data class CaseGeo(
 ) : GeoArea
 
 /**
- * 위젯, 목록, 잠금화면에 쓰는 카드 데이터. 이름은 서버에서 이미 "성 + ○○"으로 가려서 온다.
+ * 위젯, 목록, 잠금화면에 쓰는 카드 데이터. 이름은 경찰청 자료의 성명을 그대로 쓴다.
  * 대상 구분(아동·장애인·치매)은 낙인 방지를 위해 카드에 담지 않는다.
  */
 @Serializable
 data class CaseCard(
     val id: String,
-    val maskedName: String,
+    /** 경찰청 자료의 성명. 예: "홍길동". 자료에 없으면 "이름 미상". */
+    val name: String,
     val ageAtMissing: Int,
     val ageNow: Int? = null,
     val sex: Sex = Sex.UNKNOWN,
@@ -42,9 +43,9 @@ data class CaseCard(
 ) {
     fun isSearchingNow(now: Long): Boolean = searchingNowUntil != null && now < searchingNowUntil
 
-    /** "김○○ · 8세 · 남" */
+    /** "홍길동 · 8세 · 남" */
     val headline: String
-        get() = listOfNotNull(maskedName, ageLabel, sex.label.ifBlank { null }).joinToString(" · ")
+        get() = listOfNotNull(name, ageLabel, sex.label.ifBlank { null }).joinToString(" · ")
 
     /** 장기 실종이면 현재 나이를 함께 쓴다. 예: "8세" 또는 "8세(현재 18세)" */
     val ageLabel: String

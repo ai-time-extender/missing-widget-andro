@@ -72,7 +72,7 @@ fun DetailScreen(
         Spacer(Modifier.height(16.dp))
         Text(
             buildAnnotatedString {
-                append(card.maskedName)
+                append(card.name)
                 append(" ")
                 withStyle(SpanStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = MwColors.Subtle, letterSpacing = 0.sp)) {
                     append(listOfNotNull(card.ageLabel, card.sex.label.ifBlank { null }).joinToString(" · "))

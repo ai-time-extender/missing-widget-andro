@@ -212,7 +212,7 @@ private fun CasePage(card: CaseCard, photo: File?, now: Long, today: LocalDate, 
         Spacer(Modifier.height(14.dp))
         Text(
             buildAnnotatedString {
-                append(card.maskedName)
+                append(card.name)
                 append(" ")
                 withStyle(SpanStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = MwColors.Subtle, letterSpacing = 0.sp)) {
                     append(listOfNotNull(card.ageLabel, card.sex.label.ifBlank { null }).joinToString(" · "))

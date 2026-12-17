@@ -21,6 +21,12 @@ class Safe182ParserTest {
     """.trimIndent()
 
     @Test
+    fun missingNameBecomesUnknown() {
+        val body = """{"result":"00","list":[{"occrde":"20261214","age":8,"occrAdres":"서울특별시 마포구 망원동"}]}"""
+        assertEquals("이름 미상", Safe182Parser.parse(body, fromAlert = false).records.single().name)
+    }
+
+    @Test
     fun parsesDocumentedFields() {
         val page = Safe182Parser.parse(sample, fromAlert = false)
         assertEquals(3, page.totalCount)
@@ -28,7 +34,7 @@ class Safe182ParserTest {
         assertEquals(2, page.records.size, "발생일이 없는 건은 건너뛴다")
 
         val a = page.records[0]
-        assertEquals("홍○○", a.maskedName)
+        assertEquals("홍길동", a.name, "이름은 가리지 않고 그대로 쓴다")
         assertEquals(8, a.ageAtMissing)
         assertNull(a.ageNow, "현재 나이가 같으면 따로 두지 않는다")
         assertEquals(Sex.MALE, a.sex)
@@ -42,7 +48,7 @@ class Safe182ParserTest {
         assertTrue(a.id.startsWith("s182-"))
 
         val b = page.records[1]
-        assertEquals("김○○", b.maskedName)
+        assertEquals("김영희", b.name)
         assertEquals(81, b.ageNow)
         assertEquals(Sex.FEMALE, b.sex)
         assertEquals("2026-12-10", b.occurredOn)
