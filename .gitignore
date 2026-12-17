@@ -22,3 +22,6 @@ captures/
 
 # 빌드 때 tools/dongs/build_dongs.py로 만드는 전국 동네 목록
 feature/settings/src/main/assets/dongs.json
+
+# 디버그 서명은 고정해서 공유한다(새 빌드를 덮어 설치할 수 있게)
+!app/debug.keystore

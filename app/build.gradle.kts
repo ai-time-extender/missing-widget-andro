@@ -26,6 +26,17 @@ android {
         versionName = "0.1.0"
     }
 
+    // 디버그 서명을 저장소에 고정해 두어, 새 빌드를 깔 때 앱을 지우지 않고 덮어쓸 수 있게 한다.
+    // 디버그 전용 키라 비밀이 아니다. 배포용 서명은 따로 둔다.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
