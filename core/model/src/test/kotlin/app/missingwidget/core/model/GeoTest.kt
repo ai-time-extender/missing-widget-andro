@@ -48,4 +48,14 @@ class GeoTest {
         val failed = Fixtures.card("f", at = MANGWON, grade = GeoGrade.F)
         assertFalse(Proximity.isNear(origin, failed.geo, 10_000))
     }
+
+    @Test
+    fun nearAnyDropsCardsFromThePreviousArea() {
+        // 외부 검토 3: 동네를 바꾼 직후 새 목록을 받기 전에도 예전 지역 카드는 보이지 않는다.
+        val near = Fixtures.card("near", at = MANGWON)
+        val far = Fixtures.card("far", at = GANGNAM, sigungu = "11680")
+        val kept = Proximity.nearAny(listOf(near, far), listOf(Fixtures.origin(SEOGYO)), 5_000)
+        assertEquals(listOf("near"), kept.map { it.id })
+        assertTrue(Proximity.nearAny(listOf(near), emptyList(), 5_000).isEmpty())
+    }
 }
