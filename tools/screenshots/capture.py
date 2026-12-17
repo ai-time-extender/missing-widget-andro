@@ -167,6 +167,8 @@ def prepare(apk: str) -> None:
     sh("svc power stayon true")
     sh("settings put system screen_off_timeout 1800000")
     sh("settings put secure location_mode 3")
+    # 잠금화면 큰 시계가 카드 한가운데를 가리지 않게 작은 시계로 둔다.
+    sh("settings put secure lockscreen_use_double_line_clock 0")
     sh("input keyevent KEYCODE_WAKEUP")
     sh("wm dismiss-keyguard")
     geo()
