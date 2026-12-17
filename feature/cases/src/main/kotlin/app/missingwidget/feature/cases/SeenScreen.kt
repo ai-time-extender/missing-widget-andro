@@ -88,7 +88,7 @@ fun SeenScreen(
         Spacer(Modifier.height(16.dp))
         SurfaceCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CasePhoto(state.photo, Modifier.size(width = 64.dp, height = 80.dp))
+                CasePhoto(state.photo, Modifier.size(width = 60.dp, height = 80.dp))
                 Spacer(Modifier.width(14.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("${card.name} (${card.ageLabel})", style = MaterialTheme.typography.titleMedium, color = MwColors.Ink)
