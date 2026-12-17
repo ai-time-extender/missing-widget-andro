@@ -6,8 +6,8 @@
 
     python3 capture.py --apk app-debug.apk --out shots
 
-에뮬레이터는 Google 위치 서비스가 대략 위치를 주지 않으므로, 설정에서 '집' 동네를 망원1동으로 정해
-예시 인물들이 보이게 한다. 한글 입력은 uiautomator2(pip)로 붙여 넣는다.
+에뮬레이터는 Google 위치 서비스가 대략 위치를 주지 않으므로, 위치 대신 동네를 직접 정하는 길로 가서
+'집' 동네를 망원1동으로 정해 예시 인물들이 보이게 한다. 한글 입력은 uiautomator2(pip)로 붙여 넣는다.
 
 adb가 PATH에 있고 에뮬레이터 하나가 켜져 있어야 한다. 한 장이 실패해도 나머지는 계속 찍고,
 끝에 찍은 장 수를 알린다. 화면 글자는 실패할 때 로그로 남긴다.
@@ -224,13 +224,7 @@ class Shooter:
             log(f"맨 위 화면: {top[:2]}")
             crash = sh("logcat -d -b crash").strip()
             if crash:
-                log("앱 오류 기록:\n" + "\n".join(crash.splitlines()[-40:]))
-                sh("logcat -c -b crash")
-
-
-def deeplink(uri: str) -> None:
-    sh(f"am start -W -a android.intent.action.VIEW -d '{uri}' {PKG}")
-    time.sleep(2)
+                log("앱 오류 기록:\n" + "\n".join(crash.splitlines()[:30]))
 
 
 def run(out: Path, require_all: bool) -> int:
@@ -248,46 +242,34 @@ def run(out: Path, require_all: bool) -> int:
         wait_for(("위치를 이렇게 씁니다",))
         s.shot("08-location-notice")
 
-    def consent():
-        tap_text(("[필수] 위치기반서비스 이용약관",))
-        tap_text(("[필수] 개인위치정보 수집·이용 동의",))
-        tap_text(("동의하고 위치 허용하기",))
-        time.sleep(2)
-        if find(("나중에 할게요",)):
-            tap_text(("나중에 할게요",))
-        wait_for(("찾고 있어요", "설정"), 20)
-
-    def open_settings():
-        sh(f"am start -W -n {ACTIVITY}")
-        if not find(("저장한 동네",)):
-            tap_text(("설정",), 20, exact=True)
-        wait_for(("저장한 동네",), 20)
+    def choose_place_instead():
+        # 위치 동의 길은 에뮬레이터에서 위치를 기다리느라 오래 멈춰서, 동네를 직접 정하는 길로 간다.
+        tap_text(("위치 대신 동네를 직접 정할게요",))
+        wait_for(("저장한 동네",), 30)
 
     def home_place():
-        open_settings()
         tap_text(("정하기",), exact=True)  # 첫째 줄이 '집'
         wait_for(("동네 정하기",), 15)
         type_text(HOME_DONG)
         tap_text((HOME_DONG,), 20, label_only=True)
         time.sleep(2)
-        if find(("닫기",), exact=True):
-            tap_text(("닫기",), exact=True)
         wait_for((HOME_DONG,), 10)
         s.shot("09-settings")
 
     def nearby():
-        deeplink("missingwidget://home")
+        dev().press("back")
         wait_for(DEMO_NAMES, 60)
-        time.sleep(3)  # 사진 자리·글자가 다 그려질 때까지
+        time.sleep(3)  # 글자와 사진 자리가 다 그려질 때까지
         s.shot("03-nearby")
 
     def nearby_next():
         sh(f"input swipe {int(w * 0.85)} {int(h * 0.55)} {int(w * 0.12)} {int(h * 0.55)} 250")
         time.sleep(2)
         s.shot("04-nearby-next")
+        sh(f"input swipe {int(w * 0.12)} {int(h * 0.55)} {int(w * 0.85)} {int(h * 0.55)} 250")
+        time.sleep(2)
 
     def widget():
-        deeplink("missingwidget://home")
         tap_text(("홈 화면에 위젯을 두면",), 15)
         tap_text(("홈 화면에 추가", "자동으로 추가", "Add to home screen", "Add automatically", "추가", "Add"), 20, other_pkg=True)
         time.sleep(2)
@@ -296,18 +278,25 @@ def run(out: Path, require_all: bool) -> int:
         s.shot("01-widget")
 
     def detail():
-        deeplink("missingwidget://case/demo-1")
-        wait_for(("김하늘",), 20)
+        sh(f"am start -W -n {ACTIVITY}")
+        tap_text(("김하늘",), 20)
+        wait_for(("봤어요 · 182에 알리기",), 20)
         time.sleep(2)
         s.shot("05-detail")
 
     def seen():
-        deeplink("missingwidget://seen/demo-1")
+        tap_text(("봤어요 · 182에 알리기",), 10)
         wait_for(("182에 이렇게",), 20)
+        time.sleep(1)
         s.shot("06-seen")
 
     def lockscreen():
-        open_settings()
+        for _ in range(3):
+            if find(("찾고 있어요",), exact=True):
+                break
+            dev().press("back")
+            time.sleep(1)
+        tap_text(("설정",), 20, exact=True)
         n = wait_for(("잠금화면에 근처 카드 띄우기",), 20)
         # 스위치는 같은 줄 오른쪽 끝에 있다
         tap(int(w * 0.85), center(n)[1] + 15)
@@ -321,7 +310,7 @@ def run(out: Path, require_all: bool) -> int:
 
     s.step("시작 화면", welcome)
     s.step("위치 안내", notice)
-    s.step("위치 동의", consent)
+    s.step("동네 직접 정하기로", choose_place_instead)
     s.step("집 동네 정하기", home_place)
     s.step("근처 실종자", nearby)
     s.step("다음 사람으로 넘기기", nearby_next)
@@ -329,6 +318,10 @@ def run(out: Path, require_all: bool) -> int:
     s.step("상세", detail)
     s.step("봤어요", seen)
     s.step("잠금화면", lockscreen)
+
+    crash = sh("logcat -d -b crash").strip()
+    if crash:
+        log("::warning::앱이 한 번 이상 멈췄습니다. 오류 기록:\n" + "\n".join(crash.splitlines()[:30]))
 
     log(f"찍은 화면 {len(s.done)}장: {', '.join(sorted(s.done))}")
     if s.failed:
