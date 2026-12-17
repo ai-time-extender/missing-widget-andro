@@ -1,0 +1,164 @@
+name: Screenshots
+
+# 에뮬레이터에서 앱 화면을 찍어 screenshots 브랜치에 모으고, 릴리스 설명에 '화면' 칸으로 넣는다.
+# - 실제 실종자 얼굴·이름이 릴리스 페이지에 계속 남지 않도록, 중계·키 없이 만든 예시 데이터 빌드로 찍는다.
+# - 새 릴리스는 release.yml이 APK를 올린 다음 이 작업을 불러 자동으로 찍는다.
+# - 지난 릴리스는 Actions에서 직접 돌린다 (tag에 v0.2.0, publish 켜기).
+# - claude/** 브랜치에서 찍는 도구를 바꾸면 그 커밋으로 찍어 screenshots 브랜치 preview/ 아래에만 둔다.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "화면을 찍을 릴리스 태그 (예: v0.2.0)"
+        required: true
+        type: string
+      publish:
+        description: "릴리스 설명에 화면 넣기"
+        required: false
+        default: true
+        type: boolean
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      publish:
+        required: false
+        default: true
+        type: boolean
+  push:
+    branches: ["claude/**"]
+    paths:
+      - "tools/screenshots/**"
+      - ".github/workflows/screenshots.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    concurrency:
+      group: screenshots-${{ inputs.tag || github.ref }}
+      cancel-in-progress: true
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: 찍을 대상 정하기
+        id: target
+        run: |
+          if [ -n "$TAG" ]; then
+            echo "ref=$TAG" >> "$GITHUB_OUTPUT"
+            echo "folder=$TAG" >> "$GITHUB_OUTPUT"
+            name="${TAG#v}"
+          else
+            echo "ref=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+            echo "folder=preview/${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+            name="0.0.0-preview"
+          fi
+          core="${name%%-*}"
+          IFS=. read -r major minor patch _ <<< "$core"
+          code=$(( ${major:-0} * 10000 + ${minor:-0} * 100 + ${patch:-0} ))
+          (( code > 0 )) || code=1
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: 찍는 도구 받기
+        uses: actions/checkout@v4
+        with:
+          path: ci
+          sparse-checkout: tools/screenshots
+
+      - name: 앱 소스 받기
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.target.outputs.ref }}
+          path: src
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: 전국 동네 목록 만들기
+        working-directory: src
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/dongs/build_dongs.py --version ver20261001 --out feature/settings/src/main/assets/dongs.json
+
+      # 중계 주소와 키를 주지 않으면 앱은 예시 데이터(가상 인물, 사진 없음)로 돈다.
+      - name: 예시 데이터 APK 빌드
+        working-directory: src
+        env:
+          NAME: ${{ steps.target.outputs.name }}
+          CODE: ${{ steps.target.outputs.code }}
+        run: |
+          unset MISSING_RELAY_URL SAFE182_ESNTL_ID SAFE182_AUTH_KEY KAKAO_REST_KEY
+          ./gradlew assembleDebug -PappVersionName="$NAME" -PappVersionCode="$CODE" --stacktrace
+
+      - name: KVM 켜기
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: 화면 찍기
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 ci/tools/screenshots/capture.py --apk src/app/build/outputs/apk/debug/app-debug.apk --out shots
+
+      - name: 화면 올리기 (Actions)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots/*.png
+          retention-days: 7
+          if-no-files-found: ignore
+
+      # 이미지는 저장소 안 screenshots 브랜치에 둔다. 릴리스 설명은 그 커밋 주소로 이미지를 건다.
+      - name: screenshots 브랜치에 올리기
+        id: store
+        env:
+          TOKEN: ${{ github.token }}
+          FOLDER: ${{ steps.target.outputs.folder }}
+        run: |
+          remote="https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if ! git clone -q --depth 1 --branch screenshots "$remote" store 2>/dev/null; then
+            rm -rf store && mkdir store && git -C store init -q -b screenshots
+            printf '# 화면 모음\n\nscreenshots.yml이 찍은 앱 화면입니다. 예시 데이터로 찍었습니다.\n' > store/README.md
+          fi
+          rm -rf "store/$FOLDER" && mkdir -p "store/$FOLDER" && cp shots/*.png "store/$FOLDER/"
+          cd store
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "화면: $FOLDER (${GITHUB_SHA::7})" || echo "바뀐 화면 없음"
+          git push -q "$remote" HEAD:screenshots
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: 릴리스 설명에 화면 넣기
+        if: inputs.tag != '' && inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ steps.store.outputs.sha }}
+        run: |
+          gh release view "$TAG" --json body -q .body > "$RUNNER_TEMP/body.md"
+          python3 ci/tools/screenshots/release_section.py \
+            --body "$RUNNER_TEMP/body.md" --shots shots \
+            --base-url "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${SHA}/${TAG}/" > "$RUNNER_TEMP/new.md"
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/new.md"
+          echo "릴리스 $TAG 설명에 화면 $(ls shots/*.png | wc -l)장을 넣었습니다"
