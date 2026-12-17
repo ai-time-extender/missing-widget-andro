@@ -46,93 +46,83 @@ def log(msg: str) -> None:
     print(msg, flush=True)
 
 
-# ---------- 화면 읽기 ----------
+# ---------- 화면 읽기 (uiautomator2) ----------
+# adb의 uiautomator dump는 Compose 화면에서 '조용해질 때'를 기다리다 자주 실패해서 uiautomator2를 쓴다.
 
-BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
+_DEVICE = None
 
 
-def nodes() -> list[dict]:
-    for _ in range(6):
-        out = sh("uiautomator dump /sdcard/ui.xml", timeout=40)
-        if "dumped" in out:
-            break
-        time.sleep(1.5)
-    raw = adb("exec-out", "cat", "/sdcard/ui.xml", check=False)
-    try:
-        root = ET.fromstring(raw[raw.find("<"):] if "<" in raw else "<x/>")
-    except ET.ParseError:
-        return []
-    found = []
-    for n in root.iter("node"):
-        m = BOUNDS.match(n.get("bounds", ""))
-        if not m:
-            continue
-        x1, y1, x2, y2 = map(int, m.groups())
-        found.append({
-            "text": n.get("text", ""),
-            "desc": n.get("content-desc", ""),
-            "pkg": n.get("package", ""),
-            "cls": n.get("class", ""),
-            "checkable": n.get("checkable") == "true",
-            "clickable": n.get("clickable") == "true",
-            "center": ((x1 + x2) // 2, (y1 + y2) // 2),
-            "box": (x1, y1, x2, y2),
-        })
-    return found
+def dev():
+    global _DEVICE
+    if _DEVICE is None:
+        import uiautomator2 as u2
+
+        _DEVICE = u2.connect()
+        _DEVICE.implicitly_wait(3)
+    return _DEVICE
 
 
 def screen_texts() -> str:
-    return " | ".join(t for n in nodes() for t in (n["text"], n["desc"]) if t)
+    try:
+        root = ET.fromstring(dev().dump_hierarchy())
+    except Exception as e:  # noqa: BLE001
+        return f"(화면을 읽지 못함: {e})"
+    return " | ".join(t for n in root.iter("node") for t in (n.get("text", ""), n.get("content-desc", "")) if t)
 
 
-def find(texts: tuple[str, ...], *, other_pkg: bool = False, exact: bool = False, no_edit: bool = False) -> dict | None:
-    ns = nodes()
-    if no_edit:
-        ns = [n for n in ns if "EditText" not in n["cls"]]
-    if other_pkg:
-        ns = [n for n in ns if n["pkg"] and n["pkg"] != PKG]
-    for want in texts:  # 앞에 둔 글자를 먼저 찾는다
-        for n in ns:
-            for t in (n["text"], n["desc"]):
-                if t and (t == want if exact else want in t):
-                    return n
+def selector(text: str, *, exact: bool = False, other_pkg: bool = False, label_only: bool = False):
+    kw = {"text": text} if exact else {"textContains": text}
+    if other_pkg:  # 앱이 아닌 창 (런처의 위젯 추가 창 등)
+        kw["packageNameMatches"] = r"^(?!app\.missingwidget$).*"
+    if label_only:  # 입력칸 글자는 빼고 화면 글자만
+        kw["className"] = "android.widget.TextView"
+    return dev()(**kw)
+
+
+def find(texts: tuple[str, ...], **kw):
+    for t in texts:
+        obj = selector(t, **kw)
+        if obj.exists:
+            return obj
     return None
 
 
-def wait_for(texts: tuple[str, ...], timeout: float = 20, **kw) -> dict:
+def wait_for(texts: tuple[str, ...], timeout: float = 20, **kw):
     end = time.time() + timeout
     while time.time() < end:
-        n = find(texts, **kw)
-        if n:
-            return n
+        obj = find(texts, **kw)
+        if obj is not None:
+            return obj
         time.sleep(1)
     raise RuntimeError(f"{texts} 를 찾지 못했습니다. 화면: {screen_texts()[:1500]}")
 
 
-def type_text(text: str) -> None:
-    """포커스된 입력칸에 한글을 넣는다. adb input text는 한글을 못 넣어서 uiautomator2를 잠깐 쓴다."""
-    import uiautomator2 as u2
-
-    d = u2.connect()
-    try:
-        d.send_keys(text)
-        field = d(focused=True)
-        if field.exists and text not in (field.get_text() or ""):
-            field.set_text(text)
-    finally:
-        # uiautomator dump와 동시에 돌 수 없으므로 끝나면 바로 멈춘다.
-        d.stop_uiautomator()
-        time.sleep(2)
+def tap_text(texts: tuple[str, ...], timeout: float = 20, **kw) -> None:
+    wait_for(texts, timeout, **kw).click()
+    time.sleep(1)
 
 
 def tap(x: int, y: int) -> None:
     sh(f"input tap {x} {y}")
-    time.sleep(0.8)
+    time.sleep(1)
 
 
-def tap_text(texts: tuple[str, ...], timeout: float = 20, **kw) -> None:
-    n = wait_for(texts, timeout, **kw)
-    tap(*n["center"])
+def center(obj) -> tuple[int, int]:
+    x, y = obj.center()
+    return int(x), int(y)
+
+
+def type_text(text: str) -> None:
+    """입력칸에 한글을 넣는다. adb input text는 한글을 못 넣어서 붙여 넣기를 쓴다."""
+    d = dev()
+    field = d(className="android.widget.EditText")
+    field.click()
+    time.sleep(1)
+    d.send_keys(text)
+    time.sleep(1)
+    if text not in (field.get_text() or ""):
+        field.set_text(text)
+    time.sleep(2)
 
 
 def size() -> tuple[int, int]:
@@ -196,6 +186,7 @@ def prepare(apk: str) -> None:
         sh(f"pm grant {PKG} android.permission.{perm}")
     sh("input keyevent KEYCODE_HOME")
     time.sleep(2)
+    log(f"uiautomator2 연결: {dev().info.get('productName')}")
 
 
 def geo() -> None:
@@ -275,10 +266,9 @@ def run(out: Path, require_all: bool) -> int:
     def home_place():
         open_settings()
         tap_text(("정하기",), exact=True)  # 첫째 줄이 '집'
-        tap_text(("동 이름",), 15)
+        wait_for(("동네 정하기",), 15)
         type_text(HOME_DONG)
-        n = wait_for((HOME_DONG,), 20, no_edit=True)
-        tap(*n["center"])
+        tap_text((HOME_DONG,), 20, label_only=True)
         time.sleep(2)
         if find(("닫기",), exact=True):
             tap_text(("닫기",), exact=True)
@@ -299,8 +289,7 @@ def run(out: Path, require_all: bool) -> int:
     def widget():
         deeplink("missingwidget://home")
         tap_text(("홈 화면에 위젯을 두면",), 15)
-        n = wait_for(("홈 화면에 추가", "자동으로 추가", "Add to home screen", "Add automatically", "추가", "Add"), 20, other_pkg=True)
-        tap(*n["center"])
+        tap_text(("홈 화면에 추가", "자동으로 추가", "Add to home screen", "Add automatically", "추가", "Add"), 20, other_pkg=True)
         time.sleep(2)
         sh("input keyevent KEYCODE_HOME")
         time.sleep(15)  # 위젯이 처음 그려질 때까지
@@ -321,7 +310,7 @@ def run(out: Path, require_all: bool) -> int:
         open_settings()
         n = wait_for(("잠금화면에 근처 카드 띄우기",), 20)
         # 스위치는 같은 줄 오른쪽 끝에 있다
-        tap(int(w * 0.85), n["center"][1] + 15)
+        tap(int(w * 0.85), center(n)[1] + 15)
         time.sleep(25)  # 잠금화면 그림을 만들어 배경으로 넣을 때까지
         sh("locksettings set-disabled false")  # 밀어서 여는 잠금화면을 켠다
         sh("input keyevent KEYCODE_SLEEP")
