@@ -68,6 +68,13 @@ python3 tools/dongs/build_dongs.py --version ver20261001 --out feature/settings/
 자료: 통계청 SGIS 행정동 경계를 정리한 [vuski/admdongkor](https://github.com/vuski/admdongkor) (데이터 CC BY 4.0).
 좌표는 경계의 무게중심입니다. 목록 파일이 없으면 개발용 예시(`dongs_sample.json`, 서울 일부)를 씁니다.
 
+**도로명 주소 검색**(개인 테스트용): 카카오 주소 검색 REST API 키를 넣으면 "도로명 주소" 칸이 켜집니다.
+입력한 주소는 카카오로 보내지고, 결과의 행정동 코드로 위 목록의 동네를 찾아 **동네만** 저장합니다(정확한 주소·좌표는 저장하지 않음).
+
+- 키 받기: Kakao Developers에서 앱 생성 → 카카오맵 → 사용 설정 ON → 앱 키의 REST API 키
+- GitHub 비밀값 `KAKAO_REST_API_KEY`, 로컬은 `local.properties`의 `kakaoRestApiKey=...`
+- 키가 APK에 들어가므로 배포용은 서버를 거쳐야 합니다. 릴리스 빌드에는 넣지 않습니다.
+
 ### Firebase (변경 신호)
 
 `app/google-services.json`을 두면 FCM 플러그인이 자동으로 붙습니다. 이 파일은 저장소에 올리지 않습니다(`.gitignore`).

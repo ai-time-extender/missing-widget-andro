@@ -24,6 +24,7 @@ fun String.asJavaString(): String = "\"" + replace("\\", "\\\\").replace("\"", "
 val apiBaseUrl = setting("MISSING_API_BASE_URL", "missingApiBaseUrl")
 val safe182EsntlId = setting("SAFE182_ESNTL_ID", "safe182EsntlId")
 val safe182AuthKey = setting("SAFE182_AUTH_KEY", "safe182AuthKey")
+val kakaoRestApiKey = setting("KAKAO_REST_API_KEY", "kakaoRestApiKey")
 
 android {
     namespace = "app.missingwidget.core.data"
@@ -36,12 +37,14 @@ android {
         buildConfigField("String", "API_BASE_URL", apiBaseUrl.asJavaString())
         buildConfigField("String", "SAFE182_ESNTL_ID", safe182EsntlId.asJavaString())
         buildConfigField("String", "SAFE182_AUTH_KEY", safe182AuthKey.asJavaString())
+        buildConfigField("String", "KAKAO_REST_API_KEY", kakaoRestApiKey.asJavaString())
     }
     buildTypes {
         // 배포용 빌드에는 안전Dream 인증키를 넣지 않는다(직접 받기는 개인 테스트용).
         release {
             buildConfigField("String", "SAFE182_ESNTL_ID", "\"\"")
             buildConfigField("String", "SAFE182_AUTH_KEY", "\"\"")
+            buildConfigField("String", "KAKAO_REST_API_KEY", "\"\"")
         }
     }
     compileOptions {

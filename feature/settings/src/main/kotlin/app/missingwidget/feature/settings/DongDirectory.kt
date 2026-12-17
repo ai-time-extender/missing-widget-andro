@@ -1,6 +1,8 @@
 package app.missingwidget.feature.settings
 
 import android.content.Context
+import app.missingwidget.core.data.address.AddressHit
+import app.missingwidget.core.model.GeoMath
 import app.missingwidget.core.model.LatLng
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -13,7 +15,15 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Serializable
-data class Dong(val name: String, val sigungu: String, val sigunguCode: String = "", val lat: Double, val lng: Double) {
+data class Dong(
+    val name: String,
+    val sigungu: String,
+    val sigunguCode: String = "",
+    /** 행정기관코드 10자리(전국 목록에만 있다). */
+    val code: String = "",
+    val lat: Double,
+    val lng: Double,
+) {
     val point get() = LatLng(lat, lng)
     val fullName get() = "$sigungu $name"
 }
@@ -63,6 +73,26 @@ class DongDirectory @Inject constructor(@ApplicationContext private val context:
             .take(limit)
             .map { it.dong }
         DongSearch(query, hits, data.isSample, data.source, data.entries.size)
+    }
+
+    /**
+     * 주소 검색 결과가 속한 행정동을 목록에서 찾는다. 행정동 코드 → 같은 시군구의 동 이름 →
+     * 같은 시군구(없으면 전국)에서 가장 가까운 동 순서로 본다.
+     */
+    suspend fun forAddress(hit: AddressHit): Dong? = withContext(Dispatchers.Default) {
+        val entries = load().entries
+        hit.hCode?.let { code -> entries.firstOrNull { it.dong.code == code }?.let { return@withContext it.dong } }
+        val sameSigungu = hit.sigunguCode?.let { sgg -> entries.filter { it.dong.sigunguCode == sgg } }.orEmpty()
+        hit.hName?.let { name ->
+            val k = key(name)
+            (sameSigungu.firstOrNull { it.nameKey == k } ?: sameSigungu.firstOrNull { it.nameLoose == loose(k) })
+                ?.let { return@withContext it.dong }
+        }
+        val point = LatLng(hit.lat, hit.lng)
+        (sameSigungu.ifEmpty { entries })
+            .minByOrNull { GeoMath.distanceMeters(point, it.dong.point) }
+            ?.takeIf { GeoMath.distanceMeters(point, it.dong.point) < 10_000 }
+            ?.dong
     }
 
     private suspend fun load(): Loaded = mutex.withLock {

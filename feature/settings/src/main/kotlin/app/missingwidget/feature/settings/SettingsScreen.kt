@@ -35,7 +35,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -189,9 +192,12 @@ fun SettingsScreen(
         DongPicker(
             slot = slot,
             search = state.dongSearch,
+            address = state.addressSearch,
+            addressAvailable = state.addressAvailable,
             onQuery = viewModel::search,
-            onPick = { dong -> viewModel.savePlace(slot, dong); editing = null },
-            onDismiss = { editing = null },
+            onAddressSearch = viewModel::searchAddress,
+            onPick = { dong -> viewModel.savePlace(slot, dong); viewModel.clearAddressSearch(); editing = null },
+            onDismiss = { viewModel.clearAddressSearch(); editing = null },
         )
     }
 
@@ -265,67 +271,130 @@ private fun RestoreOption(label: String, selected: Boolean, onClick: () -> Unit)
     }
 }
 
+private enum class PickMode(val label: String) { DONG("동 이름"), ADDRESS("도로명 주소") }
+
 @Composable
 private fun DongPicker(
     slot: PlaceSlot,
     search: DongSearch?,
+    address: AddressSearchState,
+    addressAvailable: Boolean,
     onQuery: (String) -> Unit,
+    onAddressSearch: (String) -> Unit,
     onPick: (Dong) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(query) { onQuery(query) }
+    var mode by rememberSaveable { mutableStateOf(PickMode.DONG) }
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text("닫기") } },
         title = { Text("${slot.label} 동네 정하기", style = MaterialTheme.typography.titleMedium) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    singleLine = true,
-                    placeholder = { Text("동 이름 (예: 성산동, 마포 성산)") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                val results = if (query.isBlank()) emptyList() else search?.results.orEmpty()
-                when {
-                    query.isBlank() -> Text(
-                        "동·읍·면 이름을 입력해 주세요. 시나 구 이름을 함께 쓰면 더 빨리 찾아요.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MwColors.Muted,
-                    )
-                    search != null && search.query == query && results.isEmpty() -> Text(
-                        "찾는 동네가 없어요. 행정동 이름(예: 성산1동)으로도 찾아보세요.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MwColors.Muted,
-                    )
+                ChoiceChips(options = PickMode.entries, selected = mode, label = { it.label }, onSelect = { mode = it })
+                when (mode) {
+                    PickMode.DONG -> DongNameSearch(search, onQuery, onPick)
+                    PickMode.ADDRESS -> AddressSearch(address, addressAvailable, onAddressSearch, onPick)
                 }
-                LazyColumn(Modifier.heightIn(max = 300.dp)) {
-                    items(results, key = { it.sigunguCode + it.fullName }) { dong ->
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable { onPick(dong) }
-                                .padding(vertical = 9.dp),
-                        ) {
-                            Text(dong.name, style = MaterialTheme.typography.bodyMedium, color = MwColors.Ink)
-                            Text(dong.sigungu, style = MaterialTheme.typography.labelSmall, color = MwColors.Subtle)
-                        }
-                    }
-                }
-                Text(
-                    if (search?.isSample == true) {
-                        "검색은 기기 안에서만 해요. 지금은 개발용 예시 목록이에요."
-                    } else {
-                        "검색은 기기 안에서만 해요. 동네 목록: ${search?.source?.ifBlank { null } ?: "통계청 SGIS 행정동 경계"}"
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MwColors.Subtle,
-                )
             }
         },
     )
+}
+
+@Composable
+private fun DongNameSearch(search: DongSearch?, onQuery: (String) -> Unit, onPick: (Dong) -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(query) { onQuery(query) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            singleLine = true,
+            placeholder = { Text("동 이름 (예: 성산동, 마포 성산)") },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        val results = if (query.isBlank()) emptyList() else search?.results.orEmpty()
+        when {
+            query.isBlank() -> Hint("동·읍·면 이름을 입력해 주세요. 시나 구 이름을 함께 쓰면 더 빨리 찾아요.")
+            search != null && search.query == query && results.isEmpty() -> Hint("찾는 동네가 없어요. 도로명 주소로도 찾아보세요.")
+        }
+        LazyColumn(Modifier.heightIn(max = 280.dp)) {
+            items(results, key = { it.sigunguCode + it.fullName }) { dong ->
+                PickRow(title = dong.name, subtitle = dong.sigungu, onClick = { onPick(dong) })
+            }
+        }
+        Text(
+            if (search?.isSample == true) {
+                "검색은 기기 안에서만 해요. 지금은 개발용 예시 목록이에요."
+            } else {
+                "검색은 기기 안에서만 해요. 동네 목록: ${search?.source?.ifBlank { null } ?: "통계청 SGIS 행정동 경계"}"
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = MwColors.Subtle,
+        )
+    }
+}
+
+@Composable
+private fun AddressSearch(state: AddressSearchState, available: Boolean, onSearch: (String) -> Unit, onPick: (Dong) -> Unit) {
+    if (!available) {
+        Hint("도로명 검색은 카카오 주소 검색 키가 들어간 빌드에서만 쓸 수 있어요.")
+        return
+    }
+    var query by rememberSaveable { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                placeholder = { Text("예: 월드컵로 212") },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { onSearch(query) }, enabled = query.isNotBlank() && !state.loading) { Text("검색") }
+        }
+        when {
+            state.loading -> Hint("찾는 중…")
+            state.error != null -> Text(state.error, style = MaterialTheme.typography.bodySmall, color = MwColors.Destructive)
+            state.query.isNotEmpty() && state.matches.isEmpty() -> Hint("찾는 주소가 없어요. 도로명과 건물번호를 함께 넣어 보세요.")
+        }
+        LazyColumn(Modifier.heightIn(max = 260.dp)) {
+            items(state.matches, key = { it.hit.label + it.hit.lat + it.hit.lng }) { m ->
+                val dong = m.dong
+                PickRow(
+                    title = m.hit.label,
+                    subtitle = if (dong != null) "→ ${dong.name} (${dong.sigungu})로 저장" else "이 주소의 동네를 찾지 못했어요",
+                    enabled = dong != null,
+                    onClick = { dong?.let(onPick) },
+                )
+            }
+        }
+        Text(
+            "입력한 주소는 카카오 주소 검색으로 보내져요. 정확한 주소는 저장하지 않고, 그 주소가 속한 동네만 저장해요.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MwColors.Subtle,
+        )
+    }
+}
+
+@Composable
+private fun PickRow(title: String, subtitle: String, onClick: () -> Unit, enabled: Boolean = true) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 9.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.bodyMedium, color = if (enabled) MwColors.Ink else MwColors.Subtle)
+        Text(subtitle, style = MaterialTheme.typography.labelSmall, color = if (enabled) MwColors.AccentOnSoft else MwColors.Subtle)
+    }
+}
+
+@Composable
+private fun Hint(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MwColors.Muted)
 }
 
 @Composable

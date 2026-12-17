@@ -3,6 +3,9 @@ package app.missingwidget.feature.settings
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.missingwidget.core.data.address.AddressHit
+import app.missingwidget.core.data.address.AddressSearchException
+import app.missingwidget.core.data.address.KakaoAddressSearch
 import app.missingwidget.core.data.direct.DataMode
 import app.missingwidget.core.data.direct.DataSourceInfo
 import app.missingwidget.core.data.direct.DirectStatus
@@ -29,6 +32,15 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+data class AddressMatch(val hit: AddressHit, val dong: Dong?)
+
+data class AddressSearchState(
+    val loading: Boolean = false,
+    val query: String = "",
+    val matches: List<AddressMatch> = emptyList(),
+    val error: String? = null,
+)
+
 data class SettingsUiState(
     val settings: UserSettings = UserSettings(),
     val dataMode: DataMode = DataMode.DEMO,
@@ -37,6 +49,8 @@ data class SettingsUiState(
     val hasBackground: Boolean = false,
     val hasRestoreImage: Boolean = false,
     val dongSearch: DongSearch? = null,
+    val addressAvailable: Boolean = false,
+    val addressSearch: AddressSearchState = AddressSearchState(),
 )
 
 @HiltViewModel
@@ -49,12 +63,15 @@ class SettingsViewModel @Inject constructor(
     private val dongs: DongDirectory,
     private val refreshers: Set<@JvmSuppressWildcards SurfaceRefresher>,
     private val source: DataSourceInfo,
+    private val addresses: KakaoAddressSearch,
 ) : ViewModel() {
+    private val addressState = MutableStateFlow(AddressSearchState())
+    private var addressJob: Job? = null
     private val permissions = MutableStateFlow(tracker.hasBackground() to restoreImage.exists())
     private val results = MutableStateFlow<DongSearch?>(null)
     private var searchJob: Job? = null
 
-    val state: StateFlow<SettingsUiState> = combine(settings.settings, permissions, results, source.status) { s, (bg, img), found, direct ->
+    private val base = combine(settings.settings, permissions, results, source.status) { s, (bg, img), found, direct ->
         SettingsUiState(
             settings = s,
             dataMode = source.mode,
@@ -63,8 +80,12 @@ class SettingsViewModel @Inject constructor(
             hasBackground = bg,
             hasRestoreImage = img,
             dongSearch = found,
+            addressAvailable = addresses.isConfigured,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
+    }
+
+    val state: StateFlow<SettingsUiState> = combine(base, addressState) { b, a -> b.copy(addressSearch = a) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
     fun onResume() {
         permissions.value = tracker.hasBackground() to restoreImage.exists()
@@ -86,6 +107,26 @@ class SettingsViewModel @Inject constructor(
             delay(150)
             results.value = dongs.search(query)
         }
+    }
+
+    /** 도로명·지번 주소 검색. 검색 버튼을 누를 때만 카카오로 보낸다. */
+    fun searchAddress(query: String) {
+        if (query.isBlank()) return
+        addressJob?.cancel()
+        addressState.value = AddressSearchState(loading = true, query = query)
+        addressJob = viewModelScope.launch {
+            addressState.value = try {
+                val hits = addresses.search(query)
+                AddressSearchState(query = query, matches = hits.map { AddressMatch(it, dongs.forAddress(it)) })
+            } catch (e: AddressSearchException) {
+                AddressSearchState(query = query, error = e.message)
+            }
+        }
+    }
+
+    fun clearAddressSearch() {
+        addressJob?.cancel()
+        addressState.value = AddressSearchState()
     }
 
     fun savePlace(slot: PlaceSlot, dong: Dong) = changeAndSync { s ->

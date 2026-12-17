@@ -119,6 +119,7 @@ def build(geojson_bytes, version):
             "name": full[-1],
             "sigungu": sigungu,
             "sigunguCode": code[:5] if len(code) >= 5 else "",
+            "code": code,
             "lat": round(lat, 4),
             "lng": round(lng, 4),
         })
