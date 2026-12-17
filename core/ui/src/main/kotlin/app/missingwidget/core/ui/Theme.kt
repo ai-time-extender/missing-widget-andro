@@ -6,43 +6,66 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /**
- * UI 시안의 색. 조용한 무채색 바탕에 파란색 하나만 강조로 쓴다.
- * 빨간색과 경고 연출은 쓰지 않는다. "지금 찾는 중"은 차분한 황토색.
- * 글꼴은 시스템 기본(한글은 Noto Sans CJK)을 쓴다.
+ * 디자인 시안 E "한 사람씩 넘기기"의 색.
+ * 따뜻한 흰 바탕에 거의 검은 글자, 강조는 "지금 찾는 중" 띠의 주황 하나뿐이다.
+ * 사진과 이름이 화면의 주인공이라 다른 색은 쓰지 않는다.
  */
 object MwColors {
-    val Ground = Color(0xFFF4F5F7)
+    val Ground = Color(0xFFFAFAF7)
     val Surface = Color(0xFFFFFFFF)
-    val Ink = Color(0xFF16181B)
-    val Ink2 = Color(0xFF2B2F35)
-    val Muted = Color(0xFF4A4F57)
-    val Subtle = Color(0xFF5D636C)
-    val Line = Color(0xFFE6E8EC)
-    val Track = Color(0xFFE6E8EC)
-    val Accent = Color(0xFF2350C8)
-    val AccentSoft = Color(0xFFE3E9F8)
-    val AccentOnSoft = Color(0xFF1E46B4)
-    val ScriptBg = Color(0xFFE9EDF7)
-    val ScriptText = Color(0xFF1F2A44)
-    val NowBg = Color(0xFFFCEBD2)
-    val NowText = Color(0xFF7A4600)
+    val Ink = Color(0xFF111111)
+    val Ink2 = Color(0xFF2A2A27)
+    val Muted = Color(0xFF4F4F4A)
+    val Subtle = Color(0xFF5F5F5A)
+    val Line = Color(0xFFE4E3DD)
+    val Track = Color(0xFFEDECE6)
+    val DotOff = Color(0xFFC9C8C2)
+
+    /** 주 버튼("봤어요 · 182")은 검정. */
+    val Accent = Color(0xFF111111)
+    val AccentSoft = Color(0xFFEFEEE8)
+    val AccentOnSoft = Color(0xFF111111)
+    val ScriptBg = Color(0xFFEFEEE8)
+    val ScriptText = Color(0xFF2A2A27)
+
+    /** "지금 찾는 중" 띠. 흰 글자와 4.5:1 이상. */
+    val NowBg = Color(0xFFC8451A)
+    val NowText = Color(0xFFFFFFFF)
+
+    /** 권한 안내처럼 눈여겨볼 문장. 띠보다 조용하게. */
+    val WarnBg = Color(0xFFF6EEE4)
+    val WarnText = Color(0xFF8A3A12)
+
     val Destructive = Color(0xFFA3361F)
-    val PhotoBg = Color(0xFFDDE0E5)
-    val PhotoFigure = Color(0xFFB7BCC4)
+    val PhotoBg = Color(0xFFDCD7CF)
+    val PhotoFigure = Color(0xFFB4ADA3)
+
+    /** 사진이 없을 때 성 한 글자를 크게 쓰는 칸. */
+    val NoPhotoBg = Color(0xFFECEAE3)
+    val NoPhotoText = Color(0xFF3A3A36)
 
     // 위젯·잠금화면(어두운 면)
-    val Dark = Color(0xFF202327)
-    val DarkPhotoBg = Color(0xFF3A3F47)
-    val DarkPhotoFigure = Color(0xFF5B626C)
-    val DarkText = Color(0xFFD5D8DD)
-    val DarkMuted = Color(0xFFAEB3BB)
-    val DarkNowBg = Color(0xFF4A3A22)
-    val DarkNowText = Color(0xFFFFE2B8)
+    val Dark = Color(0xFF1E1E1C)
+    val DarkPhotoBg = Color(0xFF3A3936)
+    val DarkPhotoFigure = Color(0xFF5E5C57)
+    val DarkText = Color(0xFFE2E1DC)
+    val DarkMuted = Color(0xFFB4B3AD)
+    val DarkNowBg = Color(0xFFC8451A)
+    val DarkNowText = Color(0xFFFFFFFF)
 }
+
+/** IBM Plex Sans KR (SIL OFL 1.1, core/ui/licenses). 500은 가까운 400을, 800은 700을 쓴다. */
+val PlexSansKr = FontFamily(
+    Font(R.font.ibm_plex_sans_kr_regular, FontWeight.Normal),
+    Font(R.font.ibm_plex_sans_kr_semibold, FontWeight.SemiBold),
+    Font(R.font.ibm_plex_sans_kr_bold, FontWeight.Bold),
+)
 
 private val colors = lightColorScheme(
     primary = MwColors.Accent,
@@ -61,18 +84,23 @@ private val colors = lightColorScheme(
     error = MwColors.Destructive,
 )
 
+private fun style(size: Int, line: Int, weight: FontWeight = FontWeight.Normal, tracking: Double = 0.0) =
+    TextStyle(fontFamily = PlexSansKr, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight, letterSpacing = tracking.sp)
+
 private val typography = Typography(
-    headlineMedium = TextStyle(fontSize = 26.sp, lineHeight = 35.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
-    headlineSmall = TextStyle(fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
-    titleLarge = TextStyle(fontSize = 22.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
-    titleMedium = TextStyle(fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold),
-    titleSmall = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold),
-    bodyLarge = TextStyle(fontSize = 15.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 21.sp),
-    bodySmall = TextStyle(fontSize = 13.sp, lineHeight = 19.sp),
-    labelSmall = TextStyle(fontSize = 12.sp, lineHeight = 17.sp),
-    labelMedium = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium),
-    labelLarge = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold),
+    /** 넘기기 화면의 이름. 시안의 가장 큰 글자. */
+    displaySmall = style(36, 44, FontWeight.Bold, -1.0),
+    headlineMedium = style(26, 34, FontWeight.Bold, -0.4),
+    headlineSmall = style(24, 32, FontWeight.Bold, -0.4),
+    titleLarge = style(21, 29, FontWeight.Bold, -0.3),
+    titleMedium = style(16, 23, FontWeight.Bold),
+    titleSmall = style(15, 21, FontWeight.Bold),
+    bodyLarge = style(16, 25),
+    bodyMedium = style(15, 23),
+    bodySmall = style(14, 21),
+    labelLarge = style(16, 22, FontWeight.Bold),
+    labelMedium = style(14, 19, FontWeight.SemiBold),
+    labelSmall = style(13, 18),
 )
 
 @Composable

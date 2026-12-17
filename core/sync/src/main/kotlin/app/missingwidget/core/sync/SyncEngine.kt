@@ -129,7 +129,8 @@ class SyncEngine @Inject constructor(
                 // 사진 실패는 동기화 전체를 실패로 만들지 않는다. 다음 동기화에서 다시 받는다.
                 runCatching {
                     cases.ensurePhoto(card, PhotoSize.SMALL)
-                    if (rank < 5) cases.ensurePhoto(card, PhotoSize.MEDIUM)
+                    // 넘기기 화면과 위젯이 한 사람씩 크게 보여 주므로, 서버가 주는 10명 모두 480px 사진을 받는다.
+                    if (rank < MEDIUM_PHOTO_RANKS) cases.ensurePhoto(card, PhotoSize.MEDIUM)
                     // 1080px 사진은 잠금화면 카드를 켠 경우, 위젯 기준점의 1순위에만 받는다.
                     if (lockscreen && index == 0 && rank == 0) cases.ensurePhoto(card, PhotoSize.LARGE)
                 }.onFailure { if (it is CancellationException) throw it }
@@ -153,5 +154,8 @@ class SyncEngine @Inject constructor(
 
     private companion object {
         const val TAG = "SyncEngine"
+
+        /** 480px 사진을 받을 순위 수. 서버도 기준점마다 최대 10명을 준다. */
+        const val MEDIUM_PHOTO_RANKS = 10
     }
 }

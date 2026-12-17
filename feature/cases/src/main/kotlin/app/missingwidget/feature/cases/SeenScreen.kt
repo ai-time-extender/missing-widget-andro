@@ -27,7 +27,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.missingwidget.core.model.ReportSummary
 import app.missingwidget.core.ui.CasePhoto
 import app.missingwidget.core.ui.MwColors
 import app.missingwidget.core.ui.MwScreen
@@ -35,6 +34,7 @@ import app.missingwidget.core.ui.PrimaryButton
 import app.missingwidget.core.ui.QuietButton
 import app.missingwidget.core.ui.SurfaceCard
 import app.missingwidget.core.ui.formatMissingDate
+import app.missingwidget.core.ui.knownDress
 
 /**
  * 시안 "5. 봤어요". 전화를 대신 걸지 않고 다이얼러에 182만 넣는다.
@@ -50,8 +50,8 @@ fun SeenScreen(
     val card = state.card
     LaunchedEffect(state.loading, card) { if (!state.loading && card == null) onBack() }
     if (card == null) return
-    val summary = ReportSummary.of(card)
-    val firstDress = summary.split(" · ").getOrNull(1)
+    // 옷차림이 없는 사람이면 "옷차림 정보 없음 차림이었고"가 되지 않게 비워 둔다.
+    val firstDress = card.knownDress?.split(',', '·', '/')?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }
 
     MwScreen(
         title = null,

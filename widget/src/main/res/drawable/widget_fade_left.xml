@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 4×2 위젯: 왼쪽 글자 칸은 바탕색 그대로, 오른쪽 사진 쪽으로 갈수록 투명해진다. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:angle="0"
+        android:startColor="#FF1E1E1C"
+        android:centerColor="#E61E1E1C"
+        android:centerX="0.5"
+        android:endColor="#001E1E1C"
+        android:type="linear" />
+</shape>

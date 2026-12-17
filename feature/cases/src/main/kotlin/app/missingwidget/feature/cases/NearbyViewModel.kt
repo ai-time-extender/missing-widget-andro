@@ -99,7 +99,8 @@ class NearbyViewModel @Inject constructor(
                     tabs = b.tabs,
                     selected = b.selected,
                     cards = sorted,
-                    photos = sorted.associate { it.id to cases.photoFile(it.id, PhotoSize.SMALL) },
+                    // 한 사람씩 크게 보여 주므로 480px 사진을 먼저 쓰고, 없으면 가까운 크기로 대신한다.
+                    photos = sorted.associate { it.id to cases.photoFile(it.id, PhotoSize.MEDIUM) },
                     now = now,
                     checkedAt = b.checkedAt,
                     radiusKm = b.radiusKm,

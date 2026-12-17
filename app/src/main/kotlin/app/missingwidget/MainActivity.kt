@@ -89,6 +89,7 @@ private fun AppNavHost(nav: NavHostController, start: Any) {
             NearbyScreen(
                 onOpenCase = { nav.navigate(CaseRoute(it)) },
                 onOpenSettings = { nav.navigate(SettingsRoute) },
+                onSeen = { nav.navigate(SeenRoute(it)) },
             )
         }
         composable<CaseRoute>(deepLinks = listOf(navDeepLink<CaseRoute>(basePath = DeepLinks.CASE))) {
