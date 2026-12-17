@@ -100,8 +100,11 @@ class Safe182DirectApi @Inject constructor(
         return CaseDetail(
             card = toCard(r, point, snap.firstSeen[r.id] ?: now, now),
             dressFull = r.dressFull,
-            bodyFeatures = listOfNotNull(r.heightCm?.let { "키 ${it}cm" }, r.bodyFeatures).joinToString(", ").ifBlank { null },
+            bodyFeatures = r.bodyFeatures,
             areaFull = "${r.area} 부근",
+            addressFull = r.address,
+            weightKg = r.weightKg,
+            targetLabel = r.target,
         )
     }
 

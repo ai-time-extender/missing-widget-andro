@@ -13,7 +13,7 @@ import java.time.LocalDate
 
 /**
  * 안전Dream 한 건을 앱에서 쓸 모양으로 바꾼 것. 이름은 경찰청 자료의 성명을 그대로 쓴다.
- * 대상 구분(아동·장애인·치매)은 낙인 방지를 위해 담지 않는다.
+ * 경찰청이 주는 항목은 모두 담는다. 대상 구분은 상세 화면에만 쓴다.
  */
 @Serializable
 data class Safe182Record(
@@ -33,7 +33,12 @@ data class Safe182Record(
     val dongLevel: Boolean,
     val dressFull: String,
     val heightCm: Int? = null,
+    val weightKg: Int? = null,
     val bodyFeatures: String? = null,
+    /** 발생장소 전체(번지 포함, 시도 이름만 줄임). 예: "서울 마포구 망원동 123-4 앞" */
+    val address: String? = null,
+    /** 대상구분. 예: "아동(18세 미만)", "치매 환자" */
+    val target: String? = null,
     /** 사진 주소. 응답에 사진 항목이 있을 때만. */
     val photoUrl: String? = null,
     /** 실종경보 목록에서 온 건. "지금 찾는 중" 판단에 쓴다. */
@@ -108,6 +113,9 @@ object Safe182Parser {
             dongLevel = place.third,
             dressFull = item.str("alldressingDscd")?.known()?.squash() ?: "옷차림 정보 없음",
             heightCm = item.int("height")?.takeIf { it in 40..230 },
+            weightKg = item.int("bdwgh")?.takeIf { it in 2..250 },
+            address = fullAddress(address),
+            target = target(item.str("writngTrgetDscd")),
             bodyFeatures = listOf("frmDscd", "faceshpeDscd", "hairshpeDscd", "haircolrDscd", "etcSpfeatr")
                 .mapNotNull { item.str(it)?.known()?.squash() }
                 .distinct()
@@ -116,6 +124,23 @@ object Safe182Parser {
             photoUrl = photoUrl,
             fromAlert = fromAlert,
         )
+    }
+
+    /** "서울특별시 마포구 망원동 123-4 앞" → "서울 마포구 망원동 123-4 앞". 시도 이름만 줄이고 나머지는 그대로. */
+    fun fullAddress(address: String): String? =
+        address.trim().split(Regex("\\s+")).filter { it.isNotBlank() }.map(::shortRegion).joinToString(" ").ifBlank { null }
+
+    /** 경찰청 대상구분 코드(또는 글)를 읽기 쉬운 말로. 불상이면 null. */
+    fun target(value: String?): String? = when (val v = value?.trim().orEmpty()) {
+        "" , "080", "불상", "불상(기타)", "null" -> null
+        "010" -> "아동(18세 미만)"
+        "020" -> "가출인"
+        "040" -> "시설보호 무연고자"
+        "060" -> "지적장애인"
+        "061" -> "지적장애인(18세 미만)"
+        "062" -> "지적장애인(18세 이상)"
+        "070" -> "치매 환자"
+        else -> if (v.all { it.isDigit() }) null else v.replace("정상아동", "아동").replace("치매질환자", "치매 환자")
     }
 
     /** "서울특별시 마포구 망원동 123-4 앞" → ("서울 마포구 망원동", "망원동 부근", true). 번지 이하는 버린다. */

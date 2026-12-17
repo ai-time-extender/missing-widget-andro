@@ -18,7 +18,7 @@ data class CaseGeo(
 
 /**
  * 위젯, 목록, 잠금화면에 쓰는 카드 데이터. 이름은 경찰청 자료의 성명을 그대로 쓴다.
- * 대상 구분(아동·장애인·치매)은 낙인 방지를 위해 카드에 담지 않는다.
+ * 대상 구분(아동·지적장애인·치매 등)은 카드에 담지 않고 상세(CaseDetail)에만 둔다.
  */
 @Serializable
 data class CaseCard(
@@ -57,9 +57,15 @@ data class CaseCard(
 data class CaseDetail(
     val card: CaseCard,
     val dressFull: String,
+    /** 체격, 얼굴형, 머리 모양·색, 신체특징 글. 키와 몸무게는 따로 둔다. */
     val bodyFeatures: String? = null,
     /** 예: "서울 마포구 망원동 부근" */
     val areaFull: String,
+    /** 경찰청 자료의 발생장소 전체(번지 포함). 예: "서울 마포구 망원동 123-4 앞" */
+    val addressFull: String? = null,
+    val weightKg: Int? = null,
+    /** 경찰청 대상구분. 예: "아동(18세 미만)", "치매 환자". 모르면 null. */
+    val targetLabel: String? = null,
 )
 
 enum class PhotoSize(val px: Int, val pathSegment: String) {

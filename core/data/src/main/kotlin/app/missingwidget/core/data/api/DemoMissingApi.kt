@@ -41,8 +41,11 @@ class DemoMissingApi(private val clock: Clock) : MissingApi {
                     geo = CaseGeo(37.5560, 126.9020, GeoGrade.B, sigunguCode = "11440", areaLabel = "망원동 부근"),
                 ),
                 dressFull = "노란색 우비, 남색 트레이닝 바지, 분홍색 운동화, 파란 공룡 그림 책가방",
-                bodyFeatures = "키 125cm, 마른 체격, 둥근 얼굴, 짧은 커트 머리",
+                bodyFeatures = "마른 체격, 둥근 얼굴, 짧은 커트 머리",
                 areaFull = "서울 마포구 망원동 부근",
+                addressFull = "서울 마포구 망원동 망원시장 앞",
+                weightKg = 24,
+                targetLabel = "아동(18세 미만)",
             ),
             CaseDetail(
                 card = CaseCard(
@@ -52,8 +55,11 @@ class DemoMissingApi(private val clock: Clock) : MissingApi {
                     geo = CaseGeo(37.5550, 126.9190, GeoGrade.C, sigunguCode = "11440", areaLabel = "서교동 부근"),
                 ),
                 dressFull = "회색 롱패딩, 검은색 바지, 갈색 지팡이, 회색 털모자",
-                bodyFeatures = "키 152cm, 보통 체격, 흰 단발머리",
+                bodyFeatures = "보통 체격, 흰 단발머리",
                 areaFull = "서울 마포구 서교동 부근",
+                addressFull = "서울 마포구 서교동 주민센터 부근",
+                weightKg = 45,
+                targetLabel = "치매 환자",
             ),
             CaseDetail(
                 card = CaseCard(
@@ -63,8 +69,11 @@ class DemoMissingApi(private val clock: Clock) : MissingApi {
                     geo = CaseGeo(37.5490, 126.9120, GeoGrade.B, sigunguCode = "11440", areaLabel = "합정동 부근"),
                 ),
                 dressFull = "남색 후드티, 연청 청바지, 흰색 운동화, 검은 백팩",
-                bodyFeatures = "키 176cm, 마른 체격, 안경 착용",
+                bodyFeatures = "마른 체격, 안경 착용",
                 areaFull = "서울 마포구 합정동 부근",
+                addressFull = "서울 마포구 합정동 합정역 7번 출구",
+                weightKg = 64,
+                targetLabel = "가출인",
             ),
         )
     }
