@@ -18,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
@@ -31,6 +30,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.missingwidget.core.model.CaseCard
+import app.missingwidget.core.model.PhotoFrame
 import coil3.compose.AsyncImage
 import java.io.File
 import java.time.LocalDate
@@ -84,6 +84,7 @@ fun NoPhotoBlock(initial: String, modifier: Modifier = Modifier, showLabel: Bool
 /**
  * 사람 사진 칸. 파일이 있으면 사진, 경찰청 자료에 사진이 없으면 성 한 글자,
  * 사진은 있지만 아직 받지 못했으면 실루엣을 그린다.
+ * 사진은 자르지 않는다. 칸과 비율이 다르면 통째로 넣고 남는 곳은 바탕색으로 둔다([PhotoFrame]).
  */
 @Composable
 fun CasePicture(
@@ -98,7 +99,7 @@ fun CasePicture(
         file != null && file.exists() -> AsyncImage(
             model = file,
             contentDescription = "${card.name} 사진",
-            contentScale = ContentScale.Crop,
+            contentScale = ContentScale.Fit,
             modifier = shaped.background(MwColors.PhotoBg),
         )
         card.photoToken == null -> NoPhotoBlock(card.initial, shaped, showNoPhotoLabel)
@@ -106,7 +107,7 @@ fun CasePicture(
     }
 }
 
-/** 카드 없이 파일만 있을 때(봤어요 화면 등). 파일이 없으면 실루엣. */
+/** 카드 없이 파일만 있을 때(봤어요 화면 등). 파일이 없으면 실루엣. 사진은 자르지 않는다. */
 @Composable
 fun CasePhoto(file: File?, modifier: Modifier = Modifier, contentDescription: String? = null, cornerRadius: Dp = 12.dp) {
     val shaped = modifier.clip(RoundedCornerShape(cornerRadius))
@@ -114,7 +115,7 @@ fun CasePhoto(file: File?, modifier: Modifier = Modifier, contentDescription: St
         AsyncImage(
             model = file,
             contentDescription = contentDescription,
-            contentScale = ContentScale.Crop,
+            contentScale = ContentScale.Fit,
             modifier = shaped.background(MwColors.PhotoBg),
         )
     } else {
@@ -209,6 +210,3 @@ fun dayOfSearch(isoDate: String, today: LocalDate): Int? =
 /** 사진이 없을 때 크게 쓰는 성 한 글자. "홍길동" → "홍" */
 val CaseCard.initial: String
     get() = name.trim().let { if (it.isEmpty() || it == "이름 미상") "?" else it.substring(0, it.offsetByCodePoints(0, 1)) }
-
-/** 미리보기와 사진 영역 비율을 맞추기 위한 기본 크기. */
-val PhotoAspect = Size(3f, 4f)

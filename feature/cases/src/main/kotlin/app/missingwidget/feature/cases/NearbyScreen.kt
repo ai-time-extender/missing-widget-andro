@@ -42,6 +42,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.missingwidget.core.model.CaseCard
+import app.missingwidget.core.model.PhotoFrame
 import app.missingwidget.core.ui.CasePicture
 import app.missingwidget.core.ui.ChoiceChips
 import app.missingwidget.core.ui.DemoBanner
@@ -201,14 +202,20 @@ private fun CasePage(card: CaseCard, photo: File?, now: Long, today: LocalDate, 
             .clip(RoundedCornerShape(20.dp))
             .clickable(role = Role.Button, onClickLabel = "자세히 보기", onClick = onOpen),
     ) {
-        // 사진은 세로 3:4까지만 키우고, 화면이 낮으면 남는 높이에 맞춰 줄인다.
-        Box(Modifier.weight(1f, fill = false).aspectRatio(3f / 4f)) {
-            CasePicture(card = card, file = photo, modifier = Modifier.fillMaxSize(), cornerRadius = 20.dp)
-            if (card.isSearchingNow(now)) {
-                SearchingNowTag(Modifier.padding(12.dp), day = dayOfSearch(card.occurredOn, today))
-            }
-        }
+        // 사진 칸은 세로 3:4까지만 키우고, 화면이 낮으면 남는 높이에 맞춰 줄인다.
+        // 사진은 자르지 않고 칸 안에 통째로 넣는다.
+        CasePicture(
+            card = card,
+            file = photo,
+            modifier = Modifier.weight(1f, fill = false).aspectRatio(PhotoFrame.ASPECT),
+            cornerRadius = 20.dp,
+        )
         Spacer(Modifier.height(14.dp))
+        // "지금 찾는 중"은 사진을 가리지 않게 사진 아래, 이름 위에 둔다.
+        if (card.isSearchingNow(now)) {
+            SearchingNowTag(day = dayOfSearch(card.occurredOn, today))
+            Spacer(Modifier.height(8.dp))
+        }
         Text(
             buildAnnotatedString {
                 append(card.name)

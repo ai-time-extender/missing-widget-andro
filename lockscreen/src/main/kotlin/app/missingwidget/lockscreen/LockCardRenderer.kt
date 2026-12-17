@@ -6,13 +6,13 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import app.missingwidget.core.model.CaseCard
+import app.missingwidget.core.model.PhotoFrame
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -43,9 +43,9 @@ class LockCardRenderer {
         val guideTop = cardTop + cardHeight
         val guideHeight = heightPx * 0.05f
 
-        // 사진: 184×232 비율, 모서리 18
-        val photoW = 184f * u
+        // 사진: 앱·위젯과 같은 세로 3:4 칸(높이 232), 모서리 18. 사진은 자르지 않는다.
         val photoH = 232f * u
+        val photoW = photoH * PhotoFrame.ASPECT
         val photoLeft = (widthPx - photoW) / 2f
         val photoRect = RectF(photoLeft, cardTop, photoLeft + photoW, cardTop + photoH)
         drawPhoto(canvas, photoRect, 18f * u, photo)
@@ -81,7 +81,11 @@ class LockCardRenderer {
         canvas.clipPath(clip)
         val source = file?.let { runCatching { BitmapFactory.decodeFile(it.path) }.getOrNull() }
         if (source != null) {
-            canvas.drawBitmap(source, centerCrop(source, rect), rect, Paint(Paint.FILTER_BITMAP_FLAG))
+            // 사진은 자르지 않는다. 칸과 비율이 다르면 통째로 넣고 남는 곳은 바탕색으로 둔다.
+            canvas.drawRect(rect, Paint().apply { color = PHOTO_BG })
+            val placed = PhotoFrame.fit(source.width, source.height, rect.width(), rect.height())
+            val target = RectF(rect.left + placed.left, rect.top + placed.top, rect.left + placed.right, rect.top + placed.bottom)
+            canvas.drawBitmap(source, null, target, Paint(Paint.FILTER_BITMAP_FLAG))
             source.recycle()
         } else {
             drawSilhouette(canvas, rect)
@@ -111,21 +115,6 @@ class LockCardRenderer {
             close()
         }
         canvas.drawPath(body, fill)
-    }
-
-    private fun centerCrop(source: Bitmap, target: RectF): Rect {
-        val targetRatio = target.width() / target.height()
-        val sourceRatio = source.width.toFloat() / source.height
-        return if (sourceRatio > targetRatio) {
-            val w = (source.height * targetRatio).toInt()
-            val left = (source.width - w) / 2
-            Rect(left, 0, left + w, source.height)
-        } else {
-            val h = (source.width / targetRatio).toInt()
-            // 얼굴이 위쪽에 있는 경우가 많아 위에서 1/4 지점을 기준으로 자른다.
-            val top = ((source.height - h) / 4).coerceAtLeast(0)
-            Rect(0, top, source.width, top + h)
-        }
     }
 
     private fun drawCentered(

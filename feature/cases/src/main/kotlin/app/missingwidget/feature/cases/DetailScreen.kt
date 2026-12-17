@@ -1,10 +1,8 @@
 package app.missingwidget.feature.cases
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.missingwidget.core.model.DressText
+import app.missingwidget.core.model.PhotoFrame
 import app.missingwidget.core.ui.CasePicture
 import app.missingwidget.core.ui.DemoBanner
 import app.missingwidget.core.ui.MwColors
@@ -63,13 +62,18 @@ fun DetailScreen(
             DemoBanner()
             Spacer(Modifier.height(10.dp))
         }
-        Box(Modifier.fillMaxWidth().aspectRatio(4f / 5f)) {
-            CasePicture(card = card, file = state.photo, modifier = Modifier.fillMaxSize(), cornerRadius = 20.dp)
-            if (card.isSearchingNow(state.now)) {
-                SearchingNowTag(Modifier.padding(12.dp), day = dayOfSearch(card.occurredOn, today))
-            }
-        }
+        // 넘기기 화면과 같은 세로 3:4 칸. 사진은 자르지 않고, 사진 위에 아무것도 얹지 않는다.
+        CasePicture(
+            card = card,
+            file = state.photo,
+            modifier = Modifier.fillMaxWidth().aspectRatio(PhotoFrame.ASPECT),
+            cornerRadius = 20.dp,
+        )
         Spacer(Modifier.height(16.dp))
+        if (card.isSearchingNow(state.now)) {
+            SearchingNowTag(day = dayOfSearch(card.occurredOn, today))
+            Spacer(Modifier.height(8.dp))
+        }
         Text(
             buildAnnotatedString {
                 append(card.name)

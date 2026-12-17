@@ -2,10 +2,10 @@ package app.missingwidget.feature.onboarding
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,9 +26,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import app.missingwidget.core.model.PhotoFrame
 import app.missingwidget.core.ui.MwColors
 import app.missingwidget.core.ui.MwScreen
 import app.missingwidget.core.ui.PersonSilhouette
@@ -98,34 +98,26 @@ private fun Bullet(text: String) {
     }
 }
 
-/** 위젯이 어떻게 보이는지 보여 주는 가상 예시(4×2). 실제 사람이 아니다. */
+/** 위젯이 어떻게 보이는지 보여 주는 가상 예시(4×2). 실제 사람이 아니다. 실제 위젯처럼 사진은 왼쪽 3:4 칸에. */
 @Composable
 private fun SampleWidget() {
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(160.dp)
             .clip(RoundedCornerShape(24.dp))
-            .background(MwColors.Dark),
+            .background(MwColors.Dark)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         PersonSilhouette(
-            modifier = Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.5f).fillMaxHeight(),
+            modifier = Modifier.fillMaxHeight().aspectRatio(PhotoFrame.ASPECT).clip(RoundedCornerShape(10.dp)),
             background = MwColors.DarkPhotoBg,
             figure = MwColors.DarkPhotoFigure,
         )
-        Box(
-            Modifier
-                .matchParentSize()
-                .background(
-                    Brush.horizontalGradient(
-                        0f to MwColors.Dark,
-                        0.5f to MwColors.Dark.copy(alpha = 0.9f),
-                        0.75f to MwColors.Dark.copy(alpha = 0f),
-                    ),
-                ),
-        )
+        Spacer(Modifier.width(14.dp))
         Column(
-            modifier = Modifier.fillMaxWidth(0.66f).fillMaxHeight().padding(start = 16.dp, top = 14.dp, bottom = 14.dp),
+            modifier = Modifier.weight(1f).fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
@@ -135,9 +127,9 @@ private fun SampleWidget() {
                 modifier = Modifier.background(MwColors.DarkNowBg, RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 1.dp),
             )
             Spacer(Modifier.weight(1f))
-            Text("김하늘 8세", style = MaterialTheme.typography.headlineSmall, color = MwColors.Surface)
+            Text("김하늘 8세", style = MaterialTheme.typography.headlineSmall, color = MwColors.Surface, maxLines = 1)
             Text("노란 우비, 남색 바지", style = MaterialTheme.typography.bodySmall, color = MwColors.DarkText, maxLines = 1)
-            Text("망원동 부근 · 12월 16일", style = MaterialTheme.typography.labelSmall, color = MwColors.DarkMuted)
+            Text("망원동 부근 · 12월 16일", style = MaterialTheme.typography.labelSmall, color = MwColors.DarkMuted, maxLines = 1)
         }
     }
 }
