@@ -56,6 +56,8 @@ GitHub Actions(`.github/workflows/android.yml`)가 푸시마다 같은 순서로
   ```bash
   git tag v0.2.0 && git push origin v0.2.0
   ```
+  웹에서 해도 됩니다: Releases → Draft a new release → Choose a tag에 `v0.2.0`을 새로 만들고(대상 `app-mvp-scaffold`)
+  Publish release. 워크플로가 빌드를 마치면 그 릴리스에 APK를 붙이고, 글이 비어 있으면 설치 안내를 채웁니다.
 - **서명 키**: 저장소에 두지 않습니다. Actions 비밀값 `RELEASE_KEYSTORE_BASE64`(PKCS12 파일을 base64로),
   `RELEASE_KEYSTORE_PASSWORD`(저장소·키 비밀번호, 별칭은 `release`). 이 키를 잃으면 같은 앱으로 업데이트할 수 없으니
   따로 보관합니다. 디버그 서명과 다르므로 테스트 앱을 깔았던 폰은 한 번 지우고 설치해야 합니다.
