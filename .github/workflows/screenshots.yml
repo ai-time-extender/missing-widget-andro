@@ -108,6 +108,10 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # 한글 입력(동네 검색)에만 쓴다. adb input text는 한글을 넣지 못한다.
+      - name: 한글 입력 도구 설치
+        run: python3 -m pip install --user "uiautomator2==3.14.0"
+
       - name: 화면 찍기
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -116,7 +120,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -timezone Asia/Seoul
           script: python3 ci/tools/screenshots/capture.py --apk src/app/build/outputs/apk/debug/app-debug.apk --out shots
 
       - name: 화면 올리기 (Actions)

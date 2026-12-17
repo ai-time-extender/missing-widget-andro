@@ -6,6 +6,9 @@
 
     python3 capture.py --apk app-debug.apk --out shots
 
+에뮬레이터는 Google 위치 서비스가 대략 위치를 주지 않으므로, 설정에서 '집' 동네를 망원1동으로 정해
+예시 인물들이 보이게 한다. 한글 입력은 uiautomator2(pip)로 붙여 넣는다.
+
 adb가 PATH에 있고 에뮬레이터 하나가 켜져 있어야 한다. 한 장이 실패해도 나머지는 계속 찍고,
 끝에 찍은 장 수를 알린다. 화면 글자는 실패할 때 로그로 남긴다.
 """
@@ -24,6 +27,7 @@ ACTIVITY = f"{PKG}/.MainActivity"
 # 예시 데이터의 인물들이 있는 망원동 (DemoMissingApi)
 LAT, LNG = 37.5560, 126.9020
 DEMO_NAMES = ("김하늘", "이순자", "박민수")
+HOME_DONG = "망원1동"
 
 
 def adb(*args: str, check: bool = True, timeout: int = 60) -> str:
@@ -81,8 +85,10 @@ def screen_texts() -> str:
     return " | ".join(t for n in nodes() for t in (n["text"], n["desc"]) if t)
 
 
-def find(texts: tuple[str, ...], *, other_pkg: bool = False, exact: bool = False) -> dict | None:
+def find(texts: tuple[str, ...], *, other_pkg: bool = False, exact: bool = False, no_edit: bool = False) -> dict | None:
     ns = nodes()
+    if no_edit:
+        ns = [n for n in ns if "EditText" not in n["cls"]]
     if other_pkg:
         ns = [n for n in ns if n["pkg"] and n["pkg"] != PKG]
     for want in texts:  # 앞에 둔 글자를 먼저 찾는다
@@ -101,6 +107,22 @@ def wait_for(texts: tuple[str, ...], timeout: float = 20, **kw) -> dict:
             return n
         time.sleep(1)
     raise RuntimeError(f"{texts} 를 찾지 못했습니다. 화면: {screen_texts()[:1500]}")
+
+
+def type_text(text: str) -> None:
+    """포커스된 입력칸에 한글을 넣는다. adb input text는 한글을 못 넣어서 uiautomator2를 잠깐 쓴다."""
+    import uiautomator2 as u2
+
+    d = u2.connect()
+    try:
+        d.send_keys(text)
+        field = d(focused=True)
+        if field.exists and text not in (field.get_text() or ""):
+            field.set_text(text)
+    finally:
+        # uiautomator dump와 동시에 돌 수 없으므로 끝나면 바로 멈춘다.
+        d.stop_uiautomator()
+        time.sleep(2)
 
 
 def tap(x: int, y: int) -> None:
@@ -137,7 +159,7 @@ def korean_system() -> None:
     time.sleep(3)
     adb("wait-for-device", timeout=120)
     sh("setprop persist.sys.locale ko-KR; setprop persist.sys.timezone Asia/Seoul")
-    sh("setprop ctl.restart zygote")
+    sh("setprop ctl.restart zygote")  # 언어는 프레임워크를 다시 띄워야 바뀐다
     time.sleep(15)
     wait_boot()
     time.sleep(20)  # 런처가 다 뜰 때까지
@@ -148,6 +170,8 @@ def prepare(apk: str) -> None:
     adb("wait-for-device", timeout=120)
     wait_boot()
     korean_system()
+    sh("cmd alarm set-timezone Asia/Seoul")
+    log(f"시간대: {sh('getprop persist.sys.timezone').strip()}")
     for key in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
         sh(f"settings put global {key} 0")
     sh("svc power stayon true")
@@ -232,13 +256,25 @@ def run(out: Path) -> int:
         time.sleep(2)
         if find(("나중에 할게요",)):
             tap_text(("나중에 할게요",))
+        wait_for(("찾고 있어요", "설정"), 20)
+
+    def home_place():
+        deeplink("missingwidget://settings")
+        wait_for(("저장한 동네",), 20)
+        tap_text(("정하기",), exact=True)  # 첫째 줄이 '집'
+        tap_text(("동 이름",), 15)
+        type_text(HOME_DONG)
+        n = wait_for((HOME_DONG,), 20, no_edit=True)
+        tap(*n["center"])
+        time.sleep(2)
+        if find(("닫기",), exact=True):
+            tap_text(("닫기",), exact=True)
+        wait_for((HOME_DONG,), 10)
+        s.shot("09-settings")
 
     def nearby():
-        end = time.time() + 90
-        while time.time() < end and not find(DEMO_NAMES):
-            geo()
-            time.sleep(4)
-        wait_for(DEMO_NAMES, 5)
+        deeplink("missingwidget://home")
+        wait_for(DEMO_NAMES, 60)
         time.sleep(3)  # 사진 자리·글자가 다 그려질 때까지
         s.shot("03-nearby")
 
@@ -248,7 +284,6 @@ def run(out: Path) -> int:
         s.shot("04-nearby-next")
 
     def widget():
-        sh(f"am start -W -n {ACTIVITY}")
         deeplink("missingwidget://home")
         tap_text(("홈 화면에 위젯을 두면",), 15)
         n = wait_for(("홈 화면에 추가", "자동으로 추가", "Add to home screen", "Add automatically", "추가", "Add"), 20, other_pkg=True)
@@ -266,19 +301,15 @@ def run(out: Path) -> int:
 
     def seen():
         deeplink("missingwidget://seen/demo-1")
-        time.sleep(3)
+        wait_for(("182에 이렇게",), 20)
         s.shot("06-seen")
 
-    def settings():
-        deeplink("missingwidget://settings")
-        wait_for(("잠금화면에 근처 카드 띄우기",), 20)
-        s.shot("09-settings")
-
     def lockscreen():
+        deeplink("missingwidget://settings")
         n = wait_for(("잠금화면에 근처 카드 띄우기",), 20)
         # 스위치는 같은 줄 오른쪽 끝에 있다
-        tap(int(w * 0.88), n["center"][1] + 10)
-        time.sleep(20)  # 잠금화면 그림을 만들어 배경으로 넣을 때까지
+        tap(int(w * 0.85), n["center"][1] + 15)
+        time.sleep(25)  # 잠금화면 그림을 만들어 배경으로 넣을 때까지
         sh("locksettings set-disabled false")  # 밀어서 여는 잠금화면을 켠다
         sh("input keyevent KEYCODE_SLEEP")
         time.sleep(3)
@@ -289,12 +320,12 @@ def run(out: Path) -> int:
     s.step("시작 화면", welcome)
     s.step("위치 안내", notice)
     s.step("위치 동의", consent)
+    s.step("집 동네 정하기", home_place)
     s.step("근처 실종자", nearby)
     s.step("다음 사람으로 넘기기", nearby_next)
     s.step("홈 화면 위젯", widget)
     s.step("상세", detail)
     s.step("봤어요", seen)
-    s.step("설정", settings)
     s.step("잠금화면", lockscreen)
 
     log(f"찍은 화면 {len(s.done)}장: {', '.join(sorted(s.done))}")
