@@ -20,9 +20,11 @@ import javax.inject.Inject
 data class WidgetModel(
     val display: WidgetDisplay,
     val now: Long,
-    /** 카드 ID → 사진. 위젯 비트맵 메모리 한도 때문에 표시 크기로 줄여 둔다. */
-    val smallPhotos: Map<String, Bitmap>,
-    val mediumPhotos: Map<String, Bitmap>,
+    /**
+     * 카드 ID → 사진 칸(세로 3:4, 사진은 자르지 않음). 사진이 없거나 아직 받지 못한 사람은
+     * 성 한 글자나 실루엣을 그린 칸이 들어 있다. 위젯 비트맵 메모리 한도 때문에 표시 크기로 줄여 둔다.
+     */
+    val photos: Map<String, WidgetPhoto>,
 )
 
 class WidgetModelLoader @Inject constructor(
@@ -53,14 +55,23 @@ class WidgetModelLoader @Inject constructor(
         return WidgetModel(
             display = display,
             now = now,
-            smallPhotos = shown.take(3).loadPhotos(PhotoSize.SMALL, targetPx = 240),
-            mediumPhotos = shown.loadPhotos(PhotoSize.MEDIUM, targetPx = 480),
+            photos = shown.mapIndexed { rank, card -> card.id to framedPhoto(card, rank) }.toMap(),
         )
     }
 
-    private fun List<CaseCard>.loadPhotos(size: PhotoSize, targetPx: Int): Map<String, Bitmap> =
-        mapNotNull { card -> cases.photoFile(card.id, size)?.let { file -> decodeScaled(file, targetPx)?.let { card.id to it } } }
-            .toMap()
+    /** 중간 크기 사진을 먼저 쓰고, 없으면(앞의 3명만) 작은 사진. 둘 다 없으면 글자나 실루엣. */
+    private fun framedPhoto(card: CaseCard, rank: Int): WidgetPhoto {
+        val source = load(card, PhotoSize.MEDIUM, targetPx = 480)
+            ?: if (rank < 3) load(card, PhotoSize.SMALL, targetPx = 240) else null
+        return when {
+            source != null -> WidgetPhotos.photo(source).also { source.recycle() }
+            card.photoToken == null -> WidgetPhotos.initial(card)
+            else -> WidgetPhotos.silhouette()
+        }
+    }
+
+    private fun load(card: CaseCard, size: PhotoSize, targetPx: Int): Bitmap? =
+        cases.photoFile(card.id, size)?.let { decodeScaled(it, targetPx) }
 
     private fun decodeScaled(file: File, targetPx: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
