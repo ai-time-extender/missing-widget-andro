@@ -1,5 +1,6 @@
 package app.missingwidget.core.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -14,7 +15,8 @@ import app.missingwidget.core.model.WallpaperState
 @Entity(tableName = "cases")
 data class CaseEntity(
     @PrimaryKey val id: String,
-    val maskedName: String,
+    /** 예전에 가린 이름을 담던 열 이름을 그대로 써서 DB를 다시 만들지 않는다. */
+    @ColumnInfo(name = "maskedName") val name: String,
     val ageAtMissing: Int,
     val ageNow: Int?,
     val sex: String,
@@ -65,7 +67,7 @@ data class WallpaperStateEntity(
 
 fun CaseEntity.toCard() = CaseCard(
     id = id,
-    maskedName = maskedName,
+    name = name,
     ageAtMissing = ageAtMissing,
     ageNow = ageNow,
     sex = runCatching { Sex.valueOf(sex) }.getOrDefault(Sex.UNKNOWN),
@@ -87,7 +89,7 @@ fun CaseEntity.toCard() = CaseCard(
 
 fun CaseCard.toEntity() = CaseEntity(
     id = id,
-    maskedName = maskedName,
+    name = name,
     ageAtMissing = ageAtMissing,
     ageNow = ageNow,
     sex = sex.name,

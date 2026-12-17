@@ -53,8 +53,11 @@ class LockCardRenderer {
         var y = photoRect.bottom + 16f * u
         val textWidth = (widthPx - 64f * u).toInt().coerceAtLeast(1)
         y = drawCentered(canvas, card.headline, y, textWidth, widthPx, paint(20f * u, Color.WHITE, bold = true), maxLines = 1)
-        y += 6f * u
-        y = drawCentered(canvas, card.dressSummary, y, textWidth, widthPx, paint(15f * u, BODY), maxLines = 2)
+        // 옷차림이 없거나 "불상"이면 줄째 숨긴다.
+        card.knownDress?.let { dress ->
+            y += 6f * u
+            y = drawCentered(canvas, dress, y, textWidth, widthPx, paint(15f * u, BODY), maxLines = 2)
+        }
         y += 6f * u
         drawCentered(
             canvas,

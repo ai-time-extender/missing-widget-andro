@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.missingwidget.core.model.DressText
 import app.missingwidget.core.ui.CasePicture
 import app.missingwidget.core.ui.DemoBanner
 import app.missingwidget.core.ui.MwColors
@@ -33,7 +34,6 @@ import app.missingwidget.core.ui.SearchingNowTag
 import app.missingwidget.core.ui.SourceFooter
 import app.missingwidget.core.ui.dayOfSearch
 import app.missingwidget.core.ui.formatFullDate
-import app.missingwidget.core.ui.knownDress
 import java.time.Instant
 import java.time.ZoneId
 
@@ -72,7 +72,7 @@ fun DetailScreen(
         Spacer(Modifier.height(16.dp))
         Text(
             buildAnnotatedString {
-                append(card.maskedName)
+                append(card.name)
                 append(" ")
                 withStyle(SpanStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = MwColors.Subtle, letterSpacing = 0.sp)) {
                     append(listOfNotNull(card.ageLabel, card.sex.label.ifBlank { null }).joinToString(" · "))
@@ -85,17 +85,29 @@ fun DetailScreen(
         Text(publishedAgo(card.firstSeenAt, state.now), style = MaterialTheme.typography.labelSmall, color = MwColors.Subtle)
         Spacer(Modifier.height(14.dp))
 
-        val dress = state.detail?.dressFull?.takeIf { it.isNotBlank() && it != "옷차림 정보 없음" } ?: card.knownDress
-        val features = listOfNotNull(card.heightCm?.let { "키 ${it}cm" }, state.detail?.bodyFeatures?.takeIf { it.isNotBlank() })
-            .joinToString(", ")
+        val d = state.detail
+        val dress = DressText.known(d?.dressFull) ?: card.knownDress
+        val body = listOfNotNull(card.heightCm?.let { "${it}cm" }, d?.weightKg?.let { "${it}kg" }).joinToString(" · ")
         Column {
             HorizontalDivider(color = MwColors.Line)
-            Field("실종", "${formatFullDate(card.occurredOn)} · ${state.detail?.areaFull ?: card.geo.areaLabel}")
-            HorizontalDivider(color = MwColors.Line)
-            if (dress != null) Field("옷차림", dress) else Field("옷차림", "옷차림 정보 없음", MwColors.Subtle)
-            if (features.isNotBlank()) {
+            d?.targetLabel?.let {
+                Field("구분", it)
                 HorizontalDivider(color = MwColors.Line)
-                Field("특징", features)
+            }
+            Field("실종일", formatFullDate(card.occurredOn))
+            HorizontalDivider(color = MwColors.Line)
+            Field("장소", d?.addressFull ?: d?.areaFull ?: card.geo.areaLabel)
+            if (dress != null) {
+                HorizontalDivider(color = MwColors.Line)
+                Field("옷차림", dress)
+            }
+            if (body.isNotBlank()) {
+                HorizontalDivider(color = MwColors.Line)
+                Field("키 · 몸무게", body)
+            }
+            d?.bodyFeatures?.takeIf { it.isNotBlank() }?.let {
+                HorizontalDivider(color = MwColors.Line)
+                Field("특징", it)
             }
             HorizontalDivider(color = MwColors.Line)
         }

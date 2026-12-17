@@ -138,12 +138,8 @@ private val clockTime = DateTimeFormatter.ofPattern("HH:mm")
 private fun date(iso: String) = runCatching { LocalDate.parse(iso).format(monthDay) }.getOrDefault(iso)
 private fun time(epochMs: Long) = Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).format(clockTime)
 
-private val unknownDress = setOf("", "옷차림 정보 없음", "불상", "미상", "기타", "-", "null")
-
-/** 경찰청 자료에 옷차림이 실제로 있을 때만. */
-private val CaseCard.dress: String? get() = dressSummary.trim().takeUnless { it in unknownDress }
 private val CaseCard.initial: String
-    get() = maskedName.trim().let { if (it.isEmpty()) "?" else it.substring(0, it.offsetByCodePoints(0, 1)) }
+    get() = name.trim().let { if (it.isEmpty() || it == "이름 미상") "?" else it.substring(0, it.offsetByCodePoints(0, 1)) }
 
 /**
  * 디자인 시안 E "한 사람씩 넘기기"의 위젯. 크기와 상관없이 한 번에 한 사람만 크게 보여주고,
@@ -237,7 +233,7 @@ private fun Photo(model: WidgetModel, card: CaseCard, modifier: GlanceModifier, 
     when {
         bitmap != null -> Image(
             provider = ImageProvider(bitmap),
-            contentDescription = "${card.maskedName} 사진",
+            contentDescription = "${card.name} 사진",
             contentScale = ContentScale.Crop,
             modifier = modifier.background(WColors.PhotoBg),
         )
@@ -273,9 +269,9 @@ private fun SmallLayout(model: WidgetModel, card: CaseCard) {
         Column(GlanceModifier.fillMaxSize().padding(12.dp)) {
             if (card.isSearchingNow(model.now)) NowTag(null)
             Spacer(GlanceModifier.defaultWeight())
-            Text("${card.maskedName} ${card.ageAtMissing}세", style = style(WColors.Text, 18, bold = true), maxLines = 1)
+            Text("${card.name} ${card.ageAtMissing}세", style = style(WColors.Text, 18, bold = true), maxLines = 1)
             Text(
-                listOfNotNull(card.geo.areaLabel, card.dress).joinToString(" · "),
+                listOfNotNull(card.geo.areaLabel, card.knownDress).joinToString(" · "),
                 style = style(WColors.Body, 11),
                 maxLines = 1,
             )
@@ -301,8 +297,8 @@ private fun WideLayout(model: WidgetModel, display: WidgetDisplay.Cards, card: C
                 display.cards.size > 1 -> Text("${position + 1} / ${display.cards.size}", style = style(WColors.Muted, 11, bold = true))
             }
             Spacer(GlanceModifier.defaultWeight())
-            Text("${card.maskedName} ${card.ageAtMissing}세", style = style(WColors.Text, 24, bold = true), maxLines = 1)
-            Text(card.dress ?: "옷차림 정보 없음", style = style(if (card.dress != null) WColors.Body else WColors.Muted, 13), maxLines = 1)
+            Text("${card.name} ${card.ageAtMissing}세", style = style(WColors.Text, 24, bold = true), maxLines = 1)
+            card.knownDress?.let { Text(it, style = style(WColors.Body, 13), maxLines = 1) }
             Text("${card.geo.areaLabel} · ${date(card.occurredOn)}", style = style(WColors.Muted, 11), maxLines = 1)
             Spacer(GlanceModifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -334,13 +330,15 @@ private fun LargeLayout(model: WidgetModel, display: WidgetDisplay.Cards, card: 
                     )
                 }
                 Spacer(GlanceModifier.defaultWeight())
-                Text("${card.maskedName} ${card.ageLabel}", style = style(WColors.Text, 26, bold = true), maxLines = 1)
+                Text("${card.name} ${card.ageLabel}", style = style(WColors.Text, 26, bold = true), maxLines = 1)
                 Text("${card.geo.areaLabel} · ${date(card.occurredOn)}", style = style(WColors.Body, 12), maxLines = 1)
             }
         }
         Column(GlanceModifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp)) {
-            Text(card.dress ?: "옷차림 정보 없음", style = style(if (card.dress != null) WColors.Text else WColors.Muted, 14, bold = card.dress != null), maxLines = 2)
-            Spacer(GlanceModifier.height(10.dp))
+            card.knownDress?.let {
+                Text(it, style = style(WColors.Text, 14, bold = true), maxLines = 2)
+                Spacer(GlanceModifier.height(10.dp))
+            }
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Pill("봤어요 182", deepLink(context, "seen/${card.id}"), GlanceModifier.defaultWeight())
                 if (display.cards.size > 1) {

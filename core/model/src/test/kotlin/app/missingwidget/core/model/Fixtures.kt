@@ -19,7 +19,7 @@ internal object Fixtures {
         sigungu: String? = "11440",
     ) = CaseCard(
         id = id,
-        maskedName = "김○○",
+        name = "홍길동",
         ageAtMissing = 8,
         sex = Sex.MALE,
         occurredOn = occurredOn,

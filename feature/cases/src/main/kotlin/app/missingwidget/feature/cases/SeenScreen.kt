@@ -34,7 +34,6 @@ import app.missingwidget.core.ui.PrimaryButton
 import app.missingwidget.core.ui.QuietButton
 import app.missingwidget.core.ui.SurfaceCard
 import app.missingwidget.core.ui.formatMissingDate
-import app.missingwidget.core.ui.knownDress
 
 /**
  * 시안 "5. 봤어요". 전화를 대신 걸지 않고 다이얼러에 182만 넣는다.
@@ -92,7 +91,7 @@ fun SeenScreen(
                 CasePhoto(state.photo, Modifier.size(width = 64.dp, height = 80.dp))
                 Spacer(Modifier.width(14.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("${card.maskedName} (${card.ageLabel})", style = MaterialTheme.typography.titleMedium, color = MwColors.Ink)
+                    Text("${card.name} (${card.ageLabel})", style = MaterialTheme.typography.titleMedium, color = MwColors.Ink)
                     Text(listOfNotNull(firstDress, card.geo.areaLabel).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MwColors.Ink2)
                     Text("${formatMissingDate(card.occurredOn)} 실종", style = MaterialTheme.typography.labelSmall, color = MwColors.Subtle)
                 }
@@ -100,7 +99,7 @@ fun SeenScreen(
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            "\"실종 신고된 ${card.maskedName} 님을 본 것 같아요." +
+            "\"실종 신고된 ${card.name} 님을 본 것 같아요." +
                 (firstDress?.let { " $it 차림이었고," } ?: "") +
                 " 지금 ○○ 근처예요.\"",
             style = MaterialTheme.typography.bodyMedium,

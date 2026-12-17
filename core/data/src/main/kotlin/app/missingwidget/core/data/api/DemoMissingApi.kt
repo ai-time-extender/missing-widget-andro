@@ -35,36 +35,45 @@ class DemoMissingApi(private val clock: Clock) : MissingApi {
         return listOf(
             CaseDetail(
                 card = CaseCard(
-                    id = "demo-1", maskedName = "김○○", ageAtMissing = 8, sex = Sex.MALE,
+                    id = "demo-1", name = "김하늘", ageAtMissing = 8, sex = Sex.MALE,
                     occurredOn = daysAgo(1), firstSeenAt = now - 80 * 60 * 1000L, searchingNowUntil = now + 100 * 60 * 1000L,
                     dressSummary = "노란 우비, 남색 바지, 분홍 운동화", heightCm = 125,
                     geo = CaseGeo(37.5560, 126.9020, GeoGrade.B, sigunguCode = "11440", areaLabel = "망원동 부근"),
                 ),
                 dressFull = "노란색 우비, 남색 트레이닝 바지, 분홍색 운동화, 파란 공룡 그림 책가방",
-                bodyFeatures = "키 125cm, 마른 체격, 둥근 얼굴, 짧은 커트 머리",
+                bodyFeatures = "마른 체격, 둥근 얼굴, 짧은 커트 머리",
                 areaFull = "서울 마포구 망원동 부근",
+                addressFull = "서울 마포구 망원동 망원시장 앞",
+                weightKg = 24,
+                targetLabel = "아동(18세 미만)",
             ),
             CaseDetail(
                 card = CaseCard(
-                    id = "demo-2", maskedName = "이○○", ageAtMissing = 79, sex = Sex.FEMALE,
+                    id = "demo-2", name = "이순자", ageAtMissing = 79, sex = Sex.FEMALE,
                     occurredOn = daysAgo(3), firstSeenAt = now - 50 * hour,
                     dressSummary = "회색 패딩, 검은 바지, 갈색 지팡이", heightCm = 152,
                     geo = CaseGeo(37.5550, 126.9190, GeoGrade.C, sigunguCode = "11440", areaLabel = "서교동 부근"),
                 ),
                 dressFull = "회색 롱패딩, 검은색 바지, 갈색 지팡이, 회색 털모자",
-                bodyFeatures = "키 152cm, 보통 체격, 흰 단발머리",
+                bodyFeatures = "보통 체격, 흰 단발머리",
                 areaFull = "서울 마포구 서교동 부근",
+                addressFull = "서울 마포구 서교동 주민센터 부근",
+                weightKg = 45,
+                targetLabel = "치매 환자",
             ),
             CaseDetail(
                 card = CaseCard(
-                    id = "demo-3", maskedName = "박○○", ageAtMissing = 34, sex = Sex.MALE,
+                    id = "demo-3", name = "박민수", ageAtMissing = 34, sex = Sex.MALE,
                     occurredOn = daysAgo(6), firstSeenAt = now - 140 * hour,
                     dressSummary = "남색 후드티, 청바지, 흰 운동화", heightCm = 176,
                     geo = CaseGeo(37.5490, 126.9120, GeoGrade.B, sigunguCode = "11440", areaLabel = "합정동 부근"),
                 ),
                 dressFull = "남색 후드티, 연청 청바지, 흰색 운동화, 검은 백팩",
-                bodyFeatures = "키 176cm, 마른 체격, 안경 착용",
+                bodyFeatures = "마른 체격, 안경 착용",
                 areaFull = "서울 마포구 합정동 부근",
+                addressFull = "서울 마포구 합정동 합정역 7번 출구",
+                weightKg = 64,
+                targetLabel = "가출인",
             ),
         )
     }

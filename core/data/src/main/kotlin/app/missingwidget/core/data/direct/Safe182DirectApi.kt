@@ -100,8 +100,11 @@ class Safe182DirectApi @Inject constructor(
         return CaseDetail(
             card = toCard(r, point, snap.firstSeen[r.id] ?: now, now),
             dressFull = r.dressFull,
-            bodyFeatures = listOfNotNull(r.heightCm?.let { "키 ${it}cm" }, r.bodyFeatures).joinToString(", ").ifBlank { null },
+            bodyFeatures = r.bodyFeatures,
             areaFull = "${r.area} 부근",
+            addressFull = r.address,
+            weightKg = r.weightKg,
+            targetLabel = r.target,
         )
     }
 
@@ -147,7 +150,7 @@ class Safe182DirectApi @Inject constructor(
         val byAlert = if (r.fromAlert) firstSeenAt + ALERT_SEARCHING_MS else null
         return CaseCard(
             id = r.id,
-            maskedName = r.maskedName,
+            name = r.name,
             ageAtMissing = r.ageAtMissing,
             ageNow = r.ageNow,
             sex = r.sex,
