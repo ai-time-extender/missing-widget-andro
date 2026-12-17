@@ -48,6 +48,12 @@ jobs:
             echo "::warning::안전Dream 키가 없어 예시 데이터로 빌드합니다"
           fi
 
+      # 동네 정하기에 쓰는 전국 행정동 목록(통계청 SGIS · vuski/admdongkor, CC BY 4.0)을 앱에 넣는다.
+      - name: 전국 동네 목록 만들기
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/dongs/build_dongs.py --version ver20261001 --out feature/settings/src/main/assets/dongs.json
+
       - name: 디버그 APK 빌드
         env:
           SAFE182_ESNTL_ID: ${{ secrets.SAFE182_ESNTL_ID }}

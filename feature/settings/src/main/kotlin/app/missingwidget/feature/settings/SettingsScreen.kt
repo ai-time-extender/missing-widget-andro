@@ -126,7 +126,7 @@ fun SettingsScreen(
                         modifier = Modifier.weight(1f),
                     )
                     if (place != null) TextButton(onClick = { viewModel.removePlace(slot) }) { Text("지우기", color = MwColors.Muted) }
-                    TextButton(onClick = { editing = slot; viewModel.search("") }) { Text(if (place != null) "바꾸기" else "정하기") }
+                    TextButton(onClick = { editing = slot }) { Text(if (place != null) "바꾸기" else "정하기") }
                 }
             }
         }
@@ -188,7 +188,7 @@ fun SettingsScreen(
     editing?.let { slot ->
         DongPicker(
             slot = slot,
-            results = state.dongResults,
+            search = state.dongSearch,
             onQuery = viewModel::search,
             onPick = { dong -> viewModel.savePlace(slot, dong); editing = null },
             onDismiss = { editing = null },
@@ -268,7 +268,7 @@ private fun RestoreOption(label: String, selected: Boolean, onClick: () -> Unit)
 @Composable
 private fun DongPicker(
     slot: PlaceSlot,
-    results: List<Dong>,
+    search: DongSearch?,
     onQuery: (String) -> Unit,
     onPick: (Dong) -> Unit,
     onDismiss: () -> Unit,
@@ -285,19 +285,44 @@ private fun DongPicker(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    placeholder = { Text("동 이름 (예: 성산동)") },
+                    placeholder = { Text("동 이름 (예: 성산동, 마포 성산)") },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text("검색은 기기 안에서만 해요. 지금은 예시 목록이에요.", style = MaterialTheme.typography.labelSmall, color = MwColors.Subtle)
-                LazyColumn(Modifier.heightIn(max = 280.dp)) {
-                    items(results, key = { it.fullName }) { dong ->
-                        Text(
-                            dong.fullName,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.fillMaxWidth().clickable { onPick(dong) }.padding(vertical = 10.dp),
-                        )
+                val results = if (query.isBlank()) emptyList() else search?.results.orEmpty()
+                when {
+                    query.isBlank() -> Text(
+                        "동·읍·면 이름을 입력해 주세요. 시나 구 이름을 함께 쓰면 더 빨리 찾아요.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MwColors.Muted,
+                    )
+                    search != null && search.query == query && results.isEmpty() -> Text(
+                        "찾는 동네가 없어요. 행정동 이름(예: 성산1동)으로도 찾아보세요.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MwColors.Muted,
+                    )
+                }
+                LazyColumn(Modifier.heightIn(max = 300.dp)) {
+                    items(results, key = { it.sigunguCode + it.fullName }) { dong ->
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { onPick(dong) }
+                                .padding(vertical = 9.dp),
+                        ) {
+                            Text(dong.name, style = MaterialTheme.typography.bodyMedium, color = MwColors.Ink)
+                            Text(dong.sigungu, style = MaterialTheme.typography.labelSmall, color = MwColors.Subtle)
+                        }
                     }
                 }
+                Text(
+                    if (search?.isSample == true) {
+                        "검색은 기기 안에서만 해요. 지금은 개발용 예시 목록이에요."
+                    } else {
+                        "검색은 기기 안에서만 해요. 동네 목록: ${search?.source?.ifBlank { null } ?: "통계청 SGIS 행정동 경계"}"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MwColors.Subtle,
+                )
             }
         },
     )

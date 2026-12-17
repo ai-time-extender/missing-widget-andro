@@ -56,6 +56,18 @@ missingApiBaseUrl=https://api.example.org/
 키가 APK 안에 들어가므로 **이 빌드는 다른 사람에게 주면 안 됩니다.** 릴리스 빌드에는 키를 넣지 않습니다.
 설정 화면 아래 "자료" 칸에 받은 건수, 위치 확인 건수, 사진 성공·실패, 오류가 보입니다.
 
+### 동네 목록 (동네 정하기 검색)
+
+설정의 "동네 정하기"는 앱에 넣은 전국 행정동 목록에서 기기 안에서만 찾습니다. 검색어는 밖으로 나가지 않습니다.
+목록은 빌드 때 만듭니다(CI가 자동으로 실행). 로컬에서는:
+
+```bash
+python3 tools/dongs/build_dongs.py --version ver20261001 --out feature/settings/src/main/assets/dongs.json
+```
+
+자료: 통계청 SGIS 행정동 경계를 정리한 [vuski/admdongkor](https://github.com/vuski/admdongkor) (데이터 CC BY 4.0).
+좌표는 경계의 무게중심입니다. 목록 파일이 없으면 개발용 예시(`dongs_sample.json`, 서울 일부)를 씁니다.
+
 ### Firebase (변경 신호)
 
 `app/google-services.json`을 두면 FCM 플러그인이 자동으로 붙습니다. 이 파일은 저장소에 올리지 않습니다(`.gitignore`).
@@ -73,7 +85,6 @@ missingApiBaseUrl=https://api.example.org/
 ## 남은 일 (TODO)
 
 - [ ] **서버**: 안전Dream 수집, 지오코딩·등급, `POST /v1/nearby`, `GET /v1/changes`, 사진 프록시, FCM 토픽 발송
-- [ ] **동네 목록**: `feature/settings/src/main/assets/dongs_sample.json`은 서울 일부의 대략 좌표 예시입니다. 행정동 경계 자료로 전국 목록을 만들어 바꿔야 합니다
 - [ ] **약관 문구**: 위치기반서비스 이용약관·개인위치정보 동의문은 초안입니다. 위치정보사업자 신고 내용과 맞춰 확정
 - [ ] **Play 신고**: 백그라운드 위치 권한 선언서와 시연 영상, 데이터 보안 양식
 - [ ] **아이콘·위젯 미리보기 이미지**: 지금은 임시 벡터

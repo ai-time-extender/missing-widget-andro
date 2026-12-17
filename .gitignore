@@ -19,3 +19,6 @@ app/google-services.json
 captures/
 .externalNativeBuild/
 .cxx/
+
+# 빌드 때 tools/dongs/build_dongs.py로 만드는 전국 동네 목록
+feature/settings/src/main/assets/dongs.json

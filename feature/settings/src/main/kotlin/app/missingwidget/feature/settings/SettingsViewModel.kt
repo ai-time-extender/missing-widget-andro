@@ -19,6 +19,8 @@ import app.missingwidget.core.sync.SyncScheduler
 import app.missingwidget.core.sync.location.LocationTracker
 import app.missingwidget.lockscreen.RestoreImageStore
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -34,7 +36,7 @@ data class SettingsUiState(
     val loaded: Boolean = false,
     val hasBackground: Boolean = false,
     val hasRestoreImage: Boolean = false,
-    val dongResults: List<Dong> = emptyList(),
+    val dongSearch: DongSearch? = null,
 )
 
 @HiltViewModel
@@ -49,7 +51,8 @@ class SettingsViewModel @Inject constructor(
     private val source: DataSourceInfo,
 ) : ViewModel() {
     private val permissions = MutableStateFlow(tracker.hasBackground() to restoreImage.exists())
-    private val results = MutableStateFlow<List<Dong>>(emptyList())
+    private val results = MutableStateFlow<DongSearch?>(null)
+    private var searchJob: Job? = null
 
     val state: StateFlow<SettingsUiState> = combine(settings.settings, permissions, results, source.status) { s, (bg, img), found, direct ->
         SettingsUiState(
@@ -59,7 +62,7 @@ class SettingsViewModel @Inject constructor(
             loaded = true,
             hasBackground = bg,
             hasRestoreImage = img,
-            dongResults = found,
+            dongSearch = found,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
@@ -76,8 +79,13 @@ class SettingsViewModel @Inject constructor(
 
     fun setRadius(km: Int) = changeAndSync { it.copy(radiusKm = km) }
 
+    /** 글자를 칠 때마다 부르므로 잠깐 기다렸다가 마지막 검색만 한다. */
     fun search(query: String) {
-        viewModelScope.launch { results.value = dongs.search(query) }
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            delay(150)
+            results.value = dongs.search(query)
+        }
     }
 
     fun savePlace(slot: PlaceSlot, dong: Dong) = changeAndSync { s ->
