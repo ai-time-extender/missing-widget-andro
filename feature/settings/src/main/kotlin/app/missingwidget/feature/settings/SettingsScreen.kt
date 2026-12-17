@@ -184,7 +184,7 @@ fun SettingsScreen(
             )
         }
         Spacer(Modifier.height(20.dp))
-        SourceFooter("자료 출처: 경찰청 안전Dream · 버전 0.1")
+        SourceFooter("자료 출처: 경찰청 안전Dream · 버전 ${appVersion()}")
         Spacer(Modifier.height(20.dp))
     }
 
@@ -226,8 +226,12 @@ private fun DataSourceCard(mode: DataMode, status: DirectStatus, onRefetch: () -
         when (mode) {
             DataMode.DEMO -> Text("예시 데이터로 돌고 있어요. 실제 실종자가 아니에요.", style = MaterialTheme.typography.bodySmall, color = MwColors.Muted)
             DataMode.SERVER -> Text("서버에서 받고 있어요.", style = MaterialTheme.typography.bodySmall, color = MwColors.Muted)
-            DataMode.DIRECT -> {
-                Text("안전Dream에서 직접 받는 개인 테스트용 빌드예요. 이 앱은 다른 사람에게 주지 마세요.", style = MaterialTheme.typography.bodySmall, color = MwColors.Ink)
+            DataMode.DIRECT, DataMode.RELAY -> {
+                if (mode == DataMode.DIRECT) {
+                    Text("안전Dream에서 직접 받는 개인 테스트용 빌드예요. 이 앱은 다른 사람에게 주지 마세요.", style = MaterialTheme.typography.bodySmall, color = MwColors.Ink)
+                } else {
+                    Text("경찰청 자료를 30분마다 모아 두는 곳에서 받고 있어요.", style = MaterialTheme.typography.bodySmall, color = MwColors.Ink)
+                }
                 StatusLine("마지막 성공", status.lastSuccessAt?.let(::stamp) ?: "아직 없음")
                 StatusLine("마지막 시도", status.lastAttemptAt?.let(::stamp) ?: "아직 없음")
                 StatusLine("받은 건수", "${status.received}건 (실종경보 ${status.alerts}건, 건너뜀 ${status.skipped}건)")
@@ -244,6 +248,12 @@ private fun DataSourceCard(mode: DataMode, status: DirectStatus, onRefetch: () -
             }
         }
     }
+}
+
+@Composable
+private fun appVersion(): String {
+    val context = LocalContext.current
+    return runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "-"
 }
 
 @Composable

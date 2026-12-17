@@ -7,6 +7,7 @@ import android.util.Base64
 import app.missingwidget.core.data.BuildConfig
 import app.missingwidget.core.data.api.ApiException
 import app.missingwidget.core.data.api.MissingApi
+import app.missingwidget.core.data.di.dataMode
 import app.missingwidget.core.model.CaseCard
 import app.missingwidget.core.model.CaseDetail
 import app.missingwidget.core.model.CaseGeo
@@ -29,6 +30,11 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -43,10 +49,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * 개인 테스트용: 서버 없이 폰이 경찰청 안전Dream Open API에서 직접 받는다.
- * - 전국 목록(최근 1년 실종 + 최근 실종경보)을 30분에 한 번만 받아 기기에 둔다.
+ * 서버 없이 폰이 전국 목록(최근 1년 실종 + 최근 실종경보)을 받아 근처를 고른다.
+ * - 배포판: 중계(tools/relay, GitHub Pages)가 30분마다 받아 둔 경찰청 응답을 받는다. 앱에 인증키가 없다.
+ * - 개인 테스트: 빌드에 안전Dream 인증키가 있으면 안전Dream에 직접 묻는다(30분에 한 번).
+ *   인증키가 APK에 들어가므로 이 빌드는 다른 사람에게 주면 안 된다(안전Dream 약관 6조).
  * - 동네 이름을 폰 안에서 좌표로 바꾸고, 근처 판단도 폰 안에서 한다. 위치는 어디에도 보내지 않는다.
- * - 인증키가 APK에 들어가므로 이 빌드는 다른 사람에게 주면 안 된다. 배포용은 서버를 거친다.
  */
 @Singleton
 class Safe182DirectApi @Inject constructor(
@@ -63,9 +70,16 @@ class Safe182DirectApi @Inject constructor(
         val records: List<Safe182Record>,
         /** 건 ID → 이 기기가 처음 본 시각 */
         val firstSeen: Map<String, Long>,
+        /** 경찰청에서 받은 시각(중계면 중계가 받은 시각). 예전 파일에는 없다. */
+        val sourceAt: Long? = null,
+        /** 중계 파일의 ETag. 같으면 다시 받지 않는다. */
+        val relayEtag: String? = null,
     )
 
     override val isDemo: Boolean = false
+
+    /** 배포판(인증키 없음, 중계 주소 있음)이면 중계에서, 개인 테스트 빌드면 안전Dream에서 직접 받는다. */
+    private val viaRelay = dataMode() == DataMode.RELAY
 
     private val mutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
@@ -173,23 +187,24 @@ class Safe182DirectApi @Inject constructor(
     private suspend fun refreshIfStale(): Snapshot = mutex.withLock {
         val now = clock.millis()
         val current = snapshot ?: loadSnapshot()
-        if (current != null && now - current.fetchedAt < REFRESH_MS) return@withLock current
+        val refreshMs = if (viaRelay) RELAY_REFRESH_MS else REFRESH_MS
+        if (current != null && now - current.fetchedAt < refreshMs) return@withLock current
 
         statusStore.update { it.copy(lastAttemptAt = now, geocoderAvailable = geocoder.isAvailable) }
         try {
-            val today = LocalDate.now(clock.withZone(zone))
-            val missing = fetchAll(MISSING_URL, alert = false) {
-                add("detailDate1", today.minusDays(MISSING_WINDOW_DAYS).toString())
-                add("detailDate2", today.toString())
+            val fetched = if (viaRelay) fetchRelay(current?.takeIf { it.relayEtag != null }) else fetchDirect()
+            if (viaRelay) checkRelayAge(fetched?.sourceAt ?: current?.sourceAt, now)
+            if (fetched == null) {
+                // 중계 자료가 지난번과 같다(304). 받은 시각만 새로 적는다.
+                val same = current!!.copy(fetchedAt = now)
+                snapshot = same
+                saveSnapshot(same)
+                statusStore.update { it.copy(lastSuccessAt = now, lastError = null) }
+                return@withLock same
             }
-            var alertError: String? = null
-            val alerts = runCatching {
-                fetchAll(ALERT_URL, alert = true) { add("occrde", today.minusDays(ALERT_WINDOW_DAYS).format(BASIC_DATE)) }
-            }.getOrElse { e ->
-                if (e is CancellationException) throw e
-                alertError = describe(e)
-                FetchResult(emptyList(), 0, emptyList(), emptyMap())
-            }
+            val missing = fetched.missing
+            val alerts = fetched.alerts
+            val alertError = fetched.alertError
 
             val merged = LinkedHashMap<String, Safe182Record>()
             (alerts.records + missing.records).forEach { r -> merged.putIfAbsent(r.id, r) }
@@ -201,7 +216,7 @@ class Safe182DirectApi @Inject constructor(
             records.forEach { if (geocoder.cached(it.area) != null) located++ }
 
             val firstSeen = records.associate { it.id to (current?.firstSeen?.get(it.id) ?: now) }
-            val next = Snapshot(fetchedAt = now, records = records, firstSeen = firstSeen)
+            val next = Snapshot(fetchedAt = now, records = records, firstSeen = firstSeen, sourceAt = fetched.sourceAt, relayEtag = fetched.etag)
             snapshot = next
             saveSnapshot(next)
             statusStore.update {
@@ -229,6 +244,74 @@ class Safe182DirectApi @Inject constructor(
     }
 
     private class FetchResult(val records: List<Safe182Record>, val raw: Int, val fields: List<String>, val inline: Map<String, String>)
+
+    private class Fetched(
+        val missing: FetchResult,
+        val alerts: FetchResult,
+        val alertError: String?,
+        /** 경찰청에서 받은 시각. 직접 받기는 지금, 중계는 중계가 받은 시각. */
+        val sourceAt: Long,
+        val etag: String? = null,
+    )
+
+    /** 개인 테스트: 안전Dream에 직접 묻는다(빌드에 인증키가 있을 때만). */
+    private suspend fun fetchDirect(): Fetched {
+        val today = LocalDate.now(clock.withZone(zone))
+        val missing = fetchAll(MISSING_URL, alert = false) {
+            add("detailDate1", today.minusDays(MISSING_WINDOW_DAYS).toString())
+            add("detailDate2", today.toString())
+        }
+        var alertError: String? = null
+        val alerts = runCatching {
+            fetchAll(ALERT_URL, alert = true) { add("occrde", today.minusDays(ALERT_WINDOW_DAYS).format(BASIC_DATE)) }
+        }.getOrElse { e ->
+            if (e is CancellationException) throw e
+            alertError = describe(e)
+            FetchResult(emptyList(), 0, emptyList(), emptyMap())
+        }
+        return Fetched(missing, alerts, alertError, sourceAt = clock.millis())
+    }
+
+    /**
+     * 배포판: 중계(GitHub Pages의 v1/latest.json)에서 경찰청 응답을 받는다. 인증키를 쓰지 않는다.
+     * 지난번에 받은 것과 같으면(304) null.
+     */
+    private suspend fun fetchRelay(previous: Snapshot?): Fetched? {
+        val request = Request.Builder()
+            .url(BuildConfig.RELAY_BASE_URL.trimEnd('/') + RELAY_PATH)
+            .apply { previous?.relayEtag?.let { header("If-None-Match", it) } }
+            .get()
+            .build()
+        val (text, etag) = withContext(Dispatchers.IO) {
+            client.newCall(request).execute().use { response ->
+                if (response.code == 304) return@withContext null
+                if (!response.isSuccessful) throw ApiException(response.code, "중계 HTTP ${response.code}")
+                response.body.string() to response.header("ETag")
+            }
+        } ?: return null
+        val root = runCatching { json.parseToJsonElement(text).jsonObject }
+            .getOrElse { throw Safe182Exception("RELAY", "중계 자료를 해석하지 못했어요") }
+        val sourceAt = (root["fetchedAt"] as? JsonPrimitive)?.longOrNull
+            ?: throw Safe182Exception("RELAY", "중계 자료에 받은 시각이 없어요")
+        val missing = (root["missing"] as? JsonObject)?.let { parseRelayPage(it, alert = false) }
+            ?: throw Safe182Exception("RELAY", "중계 자료에 실종 목록이 없어요")
+        val alerts = (root["alerts"] as? JsonObject)?.let { parseRelayPage(it, alert = true) }
+            ?: FetchResult(emptyList(), 0, emptyList(), emptyMap())
+        val alertError = (root["alertError"] as? JsonPrimitive)?.contentOrNull
+        return Fetched(missing, alerts, alertError, sourceAt = sourceAt, etag = etag)
+    }
+
+    private fun parseRelayPage(page: JsonObject, alert: Boolean): FetchResult {
+        val parsed = Safe182Parser.parse(page.toString(), fromAlert = alert)
+        return FetchResult(parsed.records, parsed.rawCount, parsed.fieldNames, parsed.inlinePhotos)
+    }
+
+    /** 중계가 멈춰 자료가 오래되면 실패로 올려, 위젯이 "확인 지연"을 보이게 한다. */
+    private fun checkRelayAge(sourceAt: Long?, now: Long) {
+        if (sourceAt != null && now - sourceAt > RELAY_MAX_AGE_MS) {
+            throw Safe182Exception("RELAY_OLD", "중계 자료가 ${(now - sourceAt) / 3_600_000}시간째 그대로예요")
+        }
+    }
 
     private suspend fun fetchAll(url: String, alert: Boolean, params: FormBody.Builder.() -> Unit): FetchResult {
         val records = mutableListOf<Safe182Record>()
@@ -322,6 +405,11 @@ class Safe182DirectApi @Inject constructor(
         private const val MAX_NEARBY = 10
         private const val GEOCODE_BUDGET = 150
         private const val REFRESH_MS = 30 * 60 * 1000L
+        /** 중계는 30분마다 새로 올라온다. 받는 쪽은 10분 캐시 + ETag로 같은 파일을 다시 받지 않는다. */
+        private const val RELAY_REFRESH_MS = 10 * 60 * 1000L
+        /** 중계가 이보다 오래 멈추면 실패로 본다(GitHub 예약 작업은 늦게 돌 수 있어 넉넉히). */
+        private const val RELAY_MAX_AGE_MS = 3 * 60 * 60 * 1000L
+        private const val RELAY_PATH = "/v1/latest.json"
         private const val MISSING_WINDOW_DAYS = 365L
         private const val ALERT_WINDOW_DAYS = 7L
         /** 실종 후 며칠까지 "지금 찾는 중"으로 둘지(서버가 생기면 서버 규칙으로 바뀐다). */

@@ -22,12 +22,17 @@ android {
         applicationId = "app.missingwidget"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // 릴리스 워크플로가 태그(v1.2.3)에서 -PappVersionName=1.2.3 -PappVersionCode=10203 으로 넣는다.
+        versionCode = providers.gradleProperty("appVersionCode").orNull?.toIntOrNull() ?: 1
+        versionName = providers.gradleProperty("appVersionName").orNull ?: "0.1.0"
     }
 
     // 디버그 서명을 저장소에 고정해 두어, 새 빌드를 깔 때 앱을 지우지 않고 덮어쓸 수 있게 한다.
-    // 디버그 전용 키라 비밀이 아니다. 배포용 서명은 따로 둔다.
+    // 디버그 전용 키라 비밀이 아니다.
+    // 배포용 서명 키는 저장소에 두지 않는다. 릴리스 워크플로가 Actions 비밀값(RELEASE_KEYSTORE_BASE64,
+    // RELEASE_KEYSTORE_PASSWORD)을 파일로 풀어 RELEASE_KEYSTORE_PATH로 넘긴다. 없으면 서명 없는 릴리스 APK가 나온다.
+    val releaseKeystore = providers.environmentVariable("RELEASE_KEYSTORE_PATH").orNull?.let { file(it) }?.takeIf { it.exists() }
+    val releasePassword = providers.environmentVariable("RELEASE_KEYSTORE_PASSWORD").orNull?.takeIf { it.isNotEmpty() }
     signingConfigs {
         getByName("debug") {
             storeFile = file("debug.keystore")
@@ -35,10 +40,20 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        if (releaseKeystore != null && releasePassword != null) {
+            create("release") {
+                storeFile = releaseKeystore
+                storeType = "pkcs12"
+                storePassword = releasePassword
+                keyAlias = "release"
+                keyPassword = releasePassword
+            }
+        }
     }
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

@@ -1,0 +1,149 @@
+name: Release
+
+# 태그(v1.2.3)를 올리면 정식 서명한 배포판 APK를 만들어 GitHub Releases에 올린다.
+# - 배포판에는 안전Dream·카카오 키를 넣지 않고, 중계(GitHub Pages, relay.yml)에서 자료를 받는다.
+# - 서명 키는 Actions 비밀값 RELEASE_KEYSTORE_BASE64, RELEASE_KEYSTORE_PASSWORD에 둔다.
+# - 이 파일이나 서명 설정을 바꾸는 PR에서는 올리지 않고 빌드만 확인한다.
+# - 태그에 "-"가 있으면(v0.3.0-beta.1) 미리보기(pre-release)로 올린다.
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "app/build.gradle.kts"
+      - "**/proguard-rules.pro"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 버전 정하기
+        id: version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            name="${GITHUB_REF_NAME#v}"
+          else
+            name="0.0.0-check.${GITHUB_RUN_NUMBER}"
+          fi
+          core="${name%%-*}"
+          IFS=. read -r major minor patch extra <<< "$core"
+          if ! [[ "$major" =~ ^[0-9]+$ && "$minor" =~ ^[0-9]+$ && "$patch" =~ ^[0-9]+$ && -z "$extra" ]] || (( minor > 99 || patch > 99 )); then
+            echo "::error::태그는 v1.2.3 꼴이어야 합니다(부, 수 번호는 99까지): $GITHUB_REF_NAME"
+            exit 1
+          fi
+          code=$(( major * 10000 + minor * 100 + patch ))
+          (( code > 0 )) || code=1
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "버전 $name (코드 $code)"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: 서명 키 풀기
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
+            if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+              echo "::error::RELEASE_KEYSTORE_BASE64 비밀값이 없어 배포판을 서명할 수 없습니다"
+              exit 1
+            fi
+            echo "::warning::서명 키 비밀값이 없어 서명 없이 빌드만 확인합니다"
+            exit 0
+          fi
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          echo "RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
+
+      # 동네 정하기에 쓰는 전국 행정동 목록(통계청 SGIS · vuski/admdongkor, CC BY 4.0)을 앱에 넣는다.
+      - name: 전국 동네 목록 만들기
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/dongs/build_dongs.py --version ver20261001 --out feature/settings/src/main/assets/dongs.json
+
+      - name: 배포판 APK 빌드
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
+        run: |
+          export MISSING_RELAY_URL="https://${OWNER,,}.github.io/${REPO}/"
+          echo "중계 주소: $MISSING_RELAY_URL"
+          ./gradlew assembleRelease --stacktrace \
+            -PappVersionName="${{ steps.version.outputs.name }}" \
+            -PappVersionCode="${{ steps.version.outputs.code }}"
+
+      - name: 서명 확인, 이름 붙이기
+        id: apk
+        run: |
+          out=app/build/outputs/apk/release
+          ls -la "$out"
+          dist="$RUNNER_TEMP/dist"
+          mkdir -p "$dist"
+          file="missing-widget-${{ steps.version.outputs.name }}.apk"
+          if [ -f "$out/app-release.apk" ]; then
+            cp "$out/app-release.apk" "$dist/$file"
+            apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+            "$apksigner" verify --print-certs "$dist/$file" | grep -E "Signer #1 certificate (DN|SHA-256)"
+          else
+            cp "$out/app-release-unsigned.apk" "$dist/${file%.apk}-unsigned.apk"
+            file="${file%.apk}-unsigned.apk"
+          fi
+          (cd "$dist" && sha256sum "$file" > "$file.sha256" && cat "$file.sha256")
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          echo "dist=$dist" >> "$GITHUB_OUTPUT"
+
+      - name: APK 올리기 (Actions)
+        uses: actions/upload-artifact@v4
+        with:
+          name: missing-widget-${{ steps.version.outputs.name }}
+          path: ${{ steps.apk.outputs.dist }}/
+          retention-days: 14
+
+      - name: GitHub Release 만들기
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILE: ${{ steps.apk.outputs.file }}
+          DIST: ${{ steps.apk.outputs.dist }}
+          VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          sha="$(cut -d' ' -f1 "$DIST/$FILE.sha256")"
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          내 근처 실종자를 홈 위젯과 잠금화면에 조용히 띄워 두는 안드로이드 앱입니다. 비상업적으로 운영합니다.
+          자료 출처: 경찰청 안전Dream (30분마다 받아 둔 자료를 앱이 받습니다)
+
+          ## 설치
+          1. 아래 **${FILE}** 을 폰에서 받습니다.
+          2. 받은 파일을 열고, "출처를 알 수 없는 앱 설치"를 묻으면 이번만 허용합니다.
+          3. 예전에 테스트용 앱을 깔았다면 먼저 지워 주세요. 서명이 달라 덮어 설치가 되지 않습니다.
+
+          Android 8.0 이상. 파일 확인용 SHA-256: \`${sha}\`
+          EOF
+          sed -i 's/^          //' "$RUNNER_TEMP/notes.md"
+          flags=()
+          [[ "$VERSION" == *-* ]] && flags+=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" "$DIST/$FILE" "$DIST/$FILE.sha256" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "실종자 위젯 $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --verify-tag "${flags[@]}"

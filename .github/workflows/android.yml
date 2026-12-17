@@ -35,37 +35,22 @@ jobs:
       - name: 안드로이드 단위 테스트
         run: ./gradlew testDebugUnitTest --continue --stacktrace
 
-      # 저장소 비밀값에 안전Dream 키가 있으면 폰이 직접 받는 개인 테스트용 빌드가 된다.
-      # 값은 로그에 찍지 않고, 있는지만 알린다.
-      - name: 키 확인 (안전Dream, 카카오)
-        env:
-          SAFE182_ESNTL_ID: ${{ secrets.SAFE182_ESNTL_ID }}
-          SAFE182_AUTH_KEY: ${{ secrets.SAFE182_AUTH_KEY }}
-          KAKAO_REST_API_KEY: ${{ secrets.KAKAO_REST_API_KEY }}
-        run: |
-          if [ -n "$SAFE182_ESNTL_ID" ] && [ -n "$SAFE182_AUTH_KEY" ]; then
-            echo "안전Dream 키: 있음 (실제 데이터 테스트 빌드)"
-          else
-            echo "::warning::안전Dream 키가 없어 예시 데이터로 빌드합니다"
-          fi
-          if [ -n "$KAKAO_REST_API_KEY" ]; then
-            echo "카카오 키: 있음 (도로명 검색 켜짐)"
-          else
-            echo "::warning::카카오 키가 없어 도로명 검색이 꺼진 채로 빌드합니다"
-          fi
-
       # 동네 정하기에 쓰는 전국 행정동 목록(통계청 SGIS · vuski/admdongkor, CC BY 4.0)을 앱에 넣는다.
       - name: 전국 동네 목록 만들기
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 tools/dongs/build_dongs.py --version ver20261001 --out feature/settings/src/main/assets/dongs.json
 
+      # 저장소가 공개라 CI가 만든 APK는 누구나 받을 수 있다. 그래서 안전Dream·카카오 키를 넣지 않고,
+      # 배포판과 같이 중계(GitHub Pages, relay.yml)에서 자료를 받게 한다. 도로명 주소 검색은 꺼진다.
+      # 키를 넣은 개인 테스트 빌드는 로컬에서 local.properties로만 만든다.
       - name: 디버그 APK 빌드
         env:
-          SAFE182_ESNTL_ID: ${{ secrets.SAFE182_ESNTL_ID }}
-          SAFE182_AUTH_KEY: ${{ secrets.SAFE182_AUTH_KEY }}
-          KAKAO_REST_API_KEY: ${{ secrets.KAKAO_REST_API_KEY }}
-        run: ./gradlew assembleDebug --stacktrace
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
+        run: |
+          export MISSING_RELAY_URL="https://${OWNER,,}.github.io/${REPO}/"
+          ./gradlew assembleDebug --stacktrace
 
       - name: 테스트 결과 올리기
         if: always()
@@ -82,7 +67,7 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 7
 
-      # 폰에 바로 받아 설치할 수 있게, 마지막 디버그 APK 하나만 apk-builds 브랜치에 덮어쓴다.
+      # 폰에 바로 받아 설치할 수 있게, 마지막 디버그 APK 하나만 apk-builds 브랜치에 덮어쓴다(키 없음).
       # 이 브랜치는 위 push 조건에 없으므로 빌드를 다시 일으키지 않는다.
       - name: 최신 APK를 apk-builds 브랜치에 올리기
         if: github.event_name != 'pull_request'
