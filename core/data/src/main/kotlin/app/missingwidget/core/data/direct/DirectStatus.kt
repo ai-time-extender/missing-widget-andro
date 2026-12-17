@@ -34,7 +34,8 @@ data class DirectStatus(
     val geocoderAvailable: Boolean = true,
 )
 
-enum class DataMode { DEMO, DIRECT, SERVER }
+/** DIRECT: 안전Dream에 직접(개인 테스트, 키 있음). RELAY: 중계에서 받기(배포판, 키 없음). */
+enum class DataMode { DEMO, DIRECT, RELAY, SERVER }
 
 /** 화면이 지금 어떤 자료로 도는지 알 수 있게 한다. */
 class DataSourceInfo(

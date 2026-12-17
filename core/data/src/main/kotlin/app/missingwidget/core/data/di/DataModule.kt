@@ -85,7 +85,7 @@ object DataModule {
     @Singleton
     fun api(client: OkHttpClient, json: Json, clock: Clock, direct: Provider<Safe182DirectApi>): MissingApi = when (dataMode()) {
         DataMode.SERVER -> HttpMissingApi(BuildConfig.API_BASE_URL, client, json)
-        DataMode.DIRECT -> direct.get()
+        DataMode.DIRECT, DataMode.RELAY -> direct.get()
         DataMode.DEMO -> DemoMissingApi(clock)
     }
 
@@ -93,13 +93,17 @@ object DataModule {
     @Singleton
     fun dataSourceInfo(status: DirectStatusStore, direct: Provider<Safe182DirectApi>): DataSourceInfo {
         val mode = dataMode()
-        return DataSourceInfo(mode, status.status, invalidate = { if (mode == DataMode.DIRECT) direct.get().invalidate() })
+        return DataSourceInfo(mode, status.status, invalidate = { if (mode == DataMode.DIRECT || mode == DataMode.RELAY) direct.get().invalidate() })
     }
 }
 
-/** 서버 주소가 있으면 서버, 없고 안전Dream 키가 있으면 직접 받기, 둘 다 없으면 예시 데이터. */
+/**
+ * 서버 주소가 있으면 서버, 안전Dream 키가 있으면 직접 받기(개인 테스트), 중계 주소가 있으면 중계(배포판),
+ * 모두 없으면 예시 데이터.
+ */
 internal fun dataMode(): DataMode = when {
     BuildConfig.API_BASE_URL.isNotBlank() -> DataMode.SERVER
     Safe182DirectApi.isConfigured -> DataMode.DIRECT
+    BuildConfig.RELAY_BASE_URL.isNotBlank() -> DataMode.RELAY
     else -> DataMode.DEMO
 }

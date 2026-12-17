@@ -35,13 +35,41 @@
 ```
 
 GitHub Actions(`.github/workflows/android.yml`)가 푸시마다 같은 순서로 돌고 APK를 올립니다.
+저장소가 공개라 CI가 만드는 APK에는 안전Dream·카카오 키를 넣지 않고, 배포판처럼 중계에서 자료를 받습니다.
 
-### 서버 주소
+## 배포 (GitHub Releases)
 
-`local.properties` 또는 Gradle 속성에 넣습니다. 비워 두면 예시 데이터로 돕니다.
+배포판은 **인증키 없이** 중계에서 자료를 받고, 정식 서명으로 GitHub Releases에 올라갑니다.
+
+```
+안전Dream ──(30분마다, 키는 Actions 비밀값)──> relay.yml ──> GitHub Pages: v1/latest.json ──> 앱
+```
+
+- **중계** (`.github/workflows/relay.yml`, `tools/relay/fetch_safe182.py`): 기본 브랜치에서 30분마다 돌며
+  앱의 직접 받기와 같은 범위(최근 1년 실종 + 7일 실종경보)를 받아 `https://<owner>.github.io/<repo>/v1/latest.json`에 올립니다.
+  경찰청 응답 모양을 그대로 두고, 응답 안의 사진(base64)만 `v1/photos/`의 파일로 떼어 냅니다.
+  쓰는 사람이 늘어도 안전Dream 호출은 이 작업 하나만큼입니다. 받기에 실패하면 앞 자료가 그대로 남습니다.
+  - 앱은 10분 캐시 + ETag로 같은 파일을 다시 받지 않고, 중계 자료가 3시간 넘게 그대로면 실패로 봅니다(위젯 "확인 지연").
+  - 공개 저장소는 60일 동안 커밋이 없으면 GitHub이 예약 작업을 멈춥니다. Actions 탭에서 다시 켜면 됩니다.
+- **릴리스** (`.github/workflows/release.yml`): `v1.2.3` 꼴 태그를 올리면 `assembleRelease`로 서명한 APK를 만들어
+  Releases에 올립니다. 버전 코드는 `1*10000 + 2*100 + 3`. 태그에 `-`가 있으면 미리보기로 올립니다.
+  ```bash
+  git tag v0.2.0 && git push origin v0.2.0
+  ```
+- **서명 키**: 저장소에 두지 않습니다. Actions 비밀값 `RELEASE_KEYSTORE_BASE64`(PKCS12 파일을 base64로),
+  `RELEASE_KEYSTORE_PASSWORD`(저장소·키 비밀번호, 별칭은 `release`). 이 키를 잃으면 같은 앱으로 업데이트할 수 없으니
+  따로 보관합니다. 디버그 서명과 다르므로 테스트 앱을 깔았던 폰은 한 번 지우고 설치해야 합니다.
+- 배포판에는 카카오 키도 넣지 않아 "도로명 주소" 검색이 꺼지고, "동 이름" 검색(앱 안 목록)만 씁니다.
+- 안전Dream Open API 이용약관: 비상업 목적만(5조), 인증키는 남에게 주거나 공개할 수 없음(6조), "자료 출처: 경찰청" 표기.
+
+### 서버·중계 주소
+
+`local.properties` 또는 Gradle 속성에 넣습니다. 모두 비워 두면 예시 데이터로 돕니다.
+고르는 순서: 서버 주소 → 안전Dream 키(직접 받기) → 중계 주소 → 예시 데이터.
 
 ```properties
 missingApiBaseUrl=https://api.example.org/
+missingRelayUrl=https://<owner>.github.io/<repo>/
 ```
 
 ### 개인 테스트: 안전Dream에서 직접 받기
@@ -50,10 +78,10 @@ missingApiBaseUrl=https://api.example.org/
 앱이 30분에 한 번 전국 목록(최근 1년 실종 + 최근 실종경보)을 받아 폰 안에서 동네 좌표를 찾고 근처만 고릅니다.
 내 위치는 어디에도 보내지 않습니다.
 
-- GitHub: 저장소 Settings → Secrets and variables → Actions에 `SAFE182_ESNTL_ID`, `SAFE182_AUTH_KEY`
 - 로컬: `local.properties`에 `safe182EsntlId=...`, `safe182AuthKey=...`
+- GitHub 비밀값 `SAFE182_ESNTL_ID`, `SAFE182_AUTH_KEY`는 중계(relay.yml)만 씁니다. CI 빌드에는 넣지 않습니다.
 
-키가 APK 안에 들어가므로 **이 빌드는 다른 사람에게 주면 안 됩니다.** 릴리스 빌드에는 키를 넣지 않습니다.
+키가 APK 안에 들어가므로 **이 빌드는 다른 사람에게 주면 안 됩니다**(안전Dream 약관 6조). 릴리스 빌드에는 키를 넣지 않습니다.
 설정 화면 아래 "자료" 칸에 받은 건수, 위치 확인 건수, 사진 성공·실패, 오류가 보입니다.
 
 ### 동네 목록 (동네 정하기 검색)
@@ -72,7 +100,7 @@ python3 tools/dongs/build_dongs.py --version ver20261001 --out feature/settings/
 입력한 주소는 카카오로 보내지고, 결과의 행정동 코드로 위 목록의 동네를 찾아 **동네만** 저장합니다(정확한 주소·좌표는 저장하지 않음).
 
 - 키 받기: Kakao Developers에서 앱 생성 → 카카오맵 → 사용 설정 ON → 앱 키의 REST API 키
-- GitHub 비밀값 `KAKAO_REST_API_KEY`, 로컬은 `local.properties`의 `kakaoRestApiKey=...`
+- 로컬 `local.properties`의 `kakaoRestApiKey=...` (CI 빌드와 배포판에는 넣지 않습니다)
 - 키가 APK에 들어가므로 배포용은 서버를 거쳐야 합니다. 릴리스 빌드에는 넣지 않습니다.
 
 ### Firebase (변경 신호)
