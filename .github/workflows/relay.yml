@@ -1,0 +1,65 @@
+name: 경찰청 자료 중계
+
+# 30분마다 안전Dream에서 실종 자료를 받아 GitHub Pages(v1/latest.json)에 올린다.
+# 배포판 앱은 이 파일을 받으므로 앱 안에 안전Dream 인증키가 들어가지 않고,
+# 쓰는 사람이 늘어도 안전Dream 호출 수는 이 작업 하나만큼(30분에 몇 번)으로 그대로다.
+#
+# - schedule은 기본 브랜치에 있는 이 파일로만 돈다. GitHub이 몇 분씩 늦게 돌릴 수 있다.
+# - 공개 저장소는 60일 동안 커밋이 없으면 GitHub이 schedule을 멈춘다. 그러면 Actions 탭에서 다시 켠다.
+# - 다른 브랜치에 푸시하면 받기만 확인하고 Pages에는 올리지 않는다.
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - "tools/relay/**"
+      - ".github/workflows/relay.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relay-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/relay
+
+      - name: 안전Dream에서 받기
+        env:
+          SAFE182_ESNTL_ID: ${{ secrets.SAFE182_ESNTL_ID }}
+          SAFE182_AUTH_KEY: ${{ secrets.SAFE182_AUTH_KEY }}
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
+        run: |
+          base="https://${OWNER,,}.github.io/${REPO}/"
+          python3 -I tools/relay/fetch_safe182.py --out site --base-url "$base"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+          retention-days: 1
+
+  deploy:
+    needs: fetch
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
