@@ -55,7 +55,6 @@ import app.missingwidget.core.ui.SourceFooter
 import app.missingwidget.core.ui.SurfaceCard
 import app.missingwidget.core.ui.dayOfSearch
 import app.missingwidget.core.ui.formatFullDate
-import app.missingwidget.core.ui.knownDress
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -229,13 +228,10 @@ private fun CasePage(card: CaseCard, photo: File?, now: Long, today: LocalDate, 
             color = MwColors.Subtle,
             maxLines = 2,
         )
-        Spacer(Modifier.height(10.dp))
-        val dress = card.knownDress
-        if (dress != null) {
+        // 경찰청 자료에 옷차림이 없거나 "불상"이면 줄째 숨긴다.
+        card.knownDress?.let { dress ->
+            Spacer(Modifier.height(10.dp))
             Text(dress, style = MaterialTheme.typography.titleLarge, color = MwColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        } else {
-            Text("옷차림 정보 없음", style = MaterialTheme.typography.titleLarge, color = MwColors.Subtle)
-            Text("경찰청 자료에 옷차림이 적혀 있지 않아요.", style = MaterialTheme.typography.bodySmall, color = MwColors.Subtle)
         }
     }
 }

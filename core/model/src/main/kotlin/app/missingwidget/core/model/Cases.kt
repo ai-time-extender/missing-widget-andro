@@ -41,6 +41,10 @@ data class CaseCard(
     /** 추측할 수 없는 사진 토큰. 사진이 없으면 null. */
     val photoToken: String? = null,
 ) {
+    /** 옷차림이 실제로 적혀 있을 때만 그 글. 없으면 null이고, 화면은 옷차림 줄을 숨긴다. */
+    val knownDress: String?
+        get() = DressText.known(dressSummary)
+
     fun isSearchingNow(now: Long): Boolean = searchingNowUntil != null && now < searchingNowUntil
 
     /** "홍길동 · 8세 · 남" */

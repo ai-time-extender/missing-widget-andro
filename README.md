@@ -13,7 +13,7 @@
 
 | 모듈 | 하는 일 |
 |---|---|
-| `:core:model` | 순수 Kotlin. 거리·등급 판단, 우선순위, 위젯 상태, 잠금화면 교체 규칙, 동기화 계획. 단위 테스트 32개 |
+| `:core:model` | 순수 Kotlin. 거리·등급 판단, 우선순위, 위젯 상태, 잠금화면 교체 규칙, 동기화 계획. 단위 테스트 33개 |
 | `:core:ui` | Compose 테마(시안 색), 공통 컴포넌트(사진/실루엣, "지금 찾는 중" 띠, 카드 줄, 출처 표기) |
 | `:core:data` | Room 캐시, 암호화 DataStore(Tink + Android Keystore), OkHttp API, 예시 데이터 API, 안전Dream 직접 받기(개인 테스트), 사진 저장소 |
 | `:core:sync` | 동기화 엔진(WorkManager 직렬화), FCM 변경 신호 수신, 대략 위치 1km 이동 감지, 부팅 복구, 동의 기록 |

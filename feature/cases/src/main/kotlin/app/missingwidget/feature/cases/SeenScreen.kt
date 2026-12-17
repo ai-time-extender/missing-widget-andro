@@ -34,7 +34,6 @@ import app.missingwidget.core.ui.PrimaryButton
 import app.missingwidget.core.ui.QuietButton
 import app.missingwidget.core.ui.SurfaceCard
 import app.missingwidget.core.ui.formatMissingDate
-import app.missingwidget.core.ui.knownDress
 
 /**
  * 시안 "5. 봤어요". 전화를 대신 걸지 않고 다이얼러에 182만 넣는다.
