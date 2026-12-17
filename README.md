@@ -15,7 +15,7 @@
 |---|---|
 | `:core:model` | 순수 Kotlin. 거리·등급 판단, 우선순위, 위젯 상태, 잠금화면 교체 규칙, 동기화 계획, 이름 가림. 단위 테스트 33개 |
 | `:core:ui` | Compose 테마(시안 색), 공통 컴포넌트(사진/실루엣, "지금 찾는 중" 띠, 카드 줄, 출처 표기) |
-| `:core:data` | Room 캐시, 암호화 DataStore(Tink + Android Keystore), OkHttp API, 예시 데이터 API, 사진 저장소 |
+| `:core:data` | Room 캐시, 암호화 DataStore(Tink + Android Keystore), OkHttp API, 예시 데이터 API, 안전Dream 직접 받기(개인 테스트), 사진 저장소 |
 | `:core:sync` | 동기화 엔진(WorkManager 직렬화), FCM 변경 신호 수신, 대략 위치 1km 이동 감지, 부팅 복구, 동의 기록 |
 | `:widget` | Glance 홈 위젯 2x2 / 4x2 / 4x4, 상태 화면(위치 없음·없음·확인 지연·사진 가림) |
 | `:lockscreen` | 잠금화면 카드 그리기, 교체·복원(`FLAG_LOCK`만, 백업 제외) |
@@ -43,6 +43,18 @@ GitHub Actions(`.github/workflows/android.yml`)가 푸시마다 같은 순서로
 ```properties
 missingApiBaseUrl=https://api.example.org/
 ```
+
+### 개인 테스트: 안전Dream에서 직접 받기
+
+서버 없이 내 폰에서 실제 자료를 보고 싶을 때 씁니다. 안전Dream Open API 인증키를 넣으면,
+앱이 30분에 한 번 전국 목록(최근 1년 실종 + 최근 실종경보)을 받아 폰 안에서 동네 좌표를 찾고 근처만 고릅니다.
+내 위치는 어디에도 보내지 않습니다.
+
+- GitHub: 저장소 Settings → Secrets and variables → Actions에 `SAFE182_ESNTL_ID`, `SAFE182_AUTH_KEY`
+- 로컬: `local.properties`에 `safe182EsntlId=...`, `safe182AuthKey=...`
+
+키가 APK 안에 들어가므로 **이 빌드는 다른 사람에게 주면 안 됩니다.** 릴리스 빌드에는 키를 넣지 않습니다.
+설정 화면 아래 "자료" 칸에 받은 건수, 위치 확인 건수, 사진 성공·실패, 오류가 보입니다.
 
 ### Firebase (변경 신호)
 

@@ -35,7 +35,23 @@ jobs:
       - name: 안드로이드 단위 테스트
         run: ./gradlew testDebugUnitTest --continue --stacktrace
 
+      # 저장소 비밀값에 안전Dream 키가 있으면 폰이 직접 받는 개인 테스트용 빌드가 된다.
+      # 값은 로그에 찍지 않고, 있는지만 알린다.
+      - name: 안전Dream 키 확인
+        env:
+          SAFE182_ESNTL_ID: ${{ secrets.SAFE182_ESNTL_ID }}
+          SAFE182_AUTH_KEY: ${{ secrets.SAFE182_AUTH_KEY }}
+        run: |
+          if [ -n "$SAFE182_ESNTL_ID" ] && [ -n "$SAFE182_AUTH_KEY" ]; then
+            echo "안전Dream 키: 있음 (실제 데이터 테스트 빌드)"
+          else
+            echo "::warning::안전Dream 키가 없어 예시 데이터로 빌드합니다"
+          fi
+
       - name: 디버그 APK 빌드
+        env:
+          SAFE182_ESNTL_ID: ${{ secrets.SAFE182_ESNTL_ID }}
+          SAFE182_AUTH_KEY: ${{ secrets.SAFE182_AUTH_KEY }}
         run: ./gradlew assembleDebug --stacktrace
 
       - name: 테스트 결과 올리기

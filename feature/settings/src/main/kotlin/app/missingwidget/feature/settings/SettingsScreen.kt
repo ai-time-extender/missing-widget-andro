@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.missingwidget.core.data.direct.DataMode
+import app.missingwidget.core.data.direct.DirectStatus
 import app.missingwidget.core.model.LocationMode
 import app.missingwidget.core.model.PlaceSlot
 import app.missingwidget.core.model.RestoreMode
@@ -157,6 +159,9 @@ fun SettingsScreen(
             }
         }
 
+        SectionTitle("자료")
+        DataSourceCard(state.dataMode, state.direct, onRefetch = viewModel::refetchNow)
+
         SectionTitle("개인정보")
         SurfaceCard {
             if (s.consentedAt != null) {
@@ -208,6 +213,45 @@ fun SettingsScreen(
         null -> Unit
     }
 }
+
+@Composable
+private fun DataSourceCard(mode: DataMode, status: DirectStatus, onRefetch: () -> Unit) {
+    SurfaceCard {
+        when (mode) {
+            DataMode.DEMO -> Text("예시 데이터로 돌고 있어요. 실제 실종자가 아니에요.", style = MaterialTheme.typography.bodySmall, color = MwColors.Muted)
+            DataMode.SERVER -> Text("서버에서 받고 있어요.", style = MaterialTheme.typography.bodySmall, color = MwColors.Muted)
+            DataMode.DIRECT -> {
+                Text("안전Dream에서 직접 받는 개인 테스트용 빌드예요. 이 앱은 다른 사람에게 주지 마세요.", style = MaterialTheme.typography.bodySmall, color = MwColors.Ink)
+                StatusLine("마지막 성공", status.lastSuccessAt?.let(::stamp) ?: "아직 없음")
+                StatusLine("마지막 시도", status.lastAttemptAt?.let(::stamp) ?: "아직 없음")
+                StatusLine("받은 건수", "${status.received}건 (실종경보 ${status.alerts}건, 건너뜀 ${status.skipped}건)")
+                StatusLine("위치 확인", "${status.located}건 · 못 함 ${status.notLocated}건")
+                StatusLine("사진", "정보 있음 ${status.withPhoto}건 · 받음 ${status.photoOk} · 실패 ${status.photoFail}")
+                status.lastPhotoError?.let { StatusLine("사진 오류", it) }
+                status.lastError?.let { StatusLine("오류", it, error = true) }
+                status.alertError?.let { StatusLine("실종경보 오류", it, error = true) }
+                if (!status.geocoderAvailable) StatusLine("주소 변환", "이 폰에서는 쓸 수 없어요", error = true)
+                if (status.fields.isNotEmpty()) {
+                    Text("받은 항목: ${status.fields.joinToString(", ")}", style = MaterialTheme.typography.labelSmall, color = MwColors.Subtle)
+                }
+                TextButton(onClick = onRefetch) { Text("지금 다시 받기") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusLine(label: String, value: String, error: Boolean = false) {
+    Row {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MwColors.Subtle, modifier = Modifier.width(84.dp))
+        Text(value, style = MaterialTheme.typography.labelSmall, color = if (error) MwColors.Destructive else MwColors.Ink2)
+    }
+}
+
+private val stampFormat = java.time.format.DateTimeFormatter.ofPattern("M/d HH:mm:ss")
+
+private fun stamp(epochMs: Long): String =
+    java.time.Instant.ofEpochMilli(epochMs).atZone(java.time.ZoneId.systemDefault()).format(stampFormat)
 
 @Composable
 private fun RestoreOption(label: String, selected: Boolean, onClick: () -> Unit) {

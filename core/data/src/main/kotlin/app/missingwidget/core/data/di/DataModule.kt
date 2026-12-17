@@ -10,6 +10,10 @@ import app.missingwidget.core.data.BuildConfig
 import app.missingwidget.core.data.api.DemoMissingApi
 import app.missingwidget.core.data.api.HttpMissingApi
 import app.missingwidget.core.data.api.MissingApi
+import app.missingwidget.core.data.direct.DataMode
+import app.missingwidget.core.data.direct.DataSourceInfo
+import app.missingwidget.core.data.direct.DirectStatusStore
+import app.missingwidget.core.data.direct.Safe182DirectApi
 import app.missingwidget.core.data.db.AppDatabase
 import app.missingwidget.core.data.settings.EncryptedSettingsSerializer
 import app.missingwidget.core.model.UserSettings
@@ -27,6 +31,7 @@ import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import java.time.Clock
 import java.util.concurrent.TimeUnit
+import javax.inject.Provider
 import javax.inject.Singleton
 
 @Module
@@ -78,6 +83,23 @@ object DataModule {
 
     @Provides
     @Singleton
-    fun api(client: OkHttpClient, json: Json, clock: Clock): MissingApi =
-        if (BuildConfig.API_BASE_URL.isBlank()) DemoMissingApi(clock) else HttpMissingApi(BuildConfig.API_BASE_URL, client, json)
+    fun api(client: OkHttpClient, json: Json, clock: Clock, direct: Provider<Safe182DirectApi>): MissingApi = when (dataMode()) {
+        DataMode.SERVER -> HttpMissingApi(BuildConfig.API_BASE_URL, client, json)
+        DataMode.DIRECT -> direct.get()
+        DataMode.DEMO -> DemoMissingApi(clock)
+    }
+
+    @Provides
+    @Singleton
+    fun dataSourceInfo(status: DirectStatusStore, direct: Provider<Safe182DirectApi>): DataSourceInfo {
+        val mode = dataMode()
+        return DataSourceInfo(mode, status.status, invalidate = { if (mode == DataMode.DIRECT) direct.get().invalidate() })
+    }
+}
+
+/** 서버 주소가 있으면 서버, 없고 안전Dream 키가 있으면 직접 받기, 둘 다 없으면 예시 데이터. */
+internal fun dataMode(): DataMode = when {
+    BuildConfig.API_BASE_URL.isNotBlank() -> DataMode.SERVER
+    Safe182DirectApi.isConfigured -> DataMode.DIRECT
+    else -> DataMode.DEMO
 }

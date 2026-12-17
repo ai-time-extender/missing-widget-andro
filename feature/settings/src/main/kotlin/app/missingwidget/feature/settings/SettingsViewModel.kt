@@ -3,6 +3,9 @@ package app.missingwidget.feature.settings
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.missingwidget.core.data.direct.DataMode
+import app.missingwidget.core.data.direct.DataSourceInfo
+import app.missingwidget.core.data.direct.DirectStatus
 import app.missingwidget.core.data.settings.SettingsRepository
 import app.missingwidget.core.data.surface.SurfaceRefresher
 import app.missingwidget.core.model.LocationMode
@@ -26,6 +29,8 @@ import javax.inject.Inject
 
 data class SettingsUiState(
     val settings: UserSettings = UserSettings(),
+    val dataMode: DataMode = DataMode.DEMO,
+    val direct: DirectStatus = DirectStatus(),
     val loaded: Boolean = false,
     val hasBackground: Boolean = false,
     val hasRestoreImage: Boolean = false,
@@ -41,12 +46,21 @@ class SettingsViewModel @Inject constructor(
     private val restoreImage: RestoreImageStore,
     private val dongs: DongDirectory,
     private val refreshers: Set<@JvmSuppressWildcards SurfaceRefresher>,
+    private val source: DataSourceInfo,
 ) : ViewModel() {
     private val permissions = MutableStateFlow(tracker.hasBackground() to restoreImage.exists())
     private val results = MutableStateFlow<List<Dong>>(emptyList())
 
-    val state: StateFlow<SettingsUiState> = combine(settings.settings, permissions, results) { s, (bg, img), found ->
-        SettingsUiState(settings = s, loaded = true, hasBackground = bg, hasRestoreImage = img, dongResults = found)
+    val state: StateFlow<SettingsUiState> = combine(settings.settings, permissions, results, source.status) { s, (bg, img), found, direct ->
+        SettingsUiState(
+            settings = s,
+            dataMode = source.mode,
+            direct = direct,
+            loaded = true,
+            hasBackground = bg,
+            hasRestoreImage = img,
+            dongResults = found,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
     fun onResume() {
@@ -89,6 +103,12 @@ class SettingsViewModel @Inject constructor(
                 settings.update { it.copy(restoreMode = RestoreMode.PICKED_IMAGE) }
             }
         }
+    }
+
+    /** 문제 확인용: 30분 캐시를 건너뛰고 지금 새로 받는다. */
+    fun refetchNow() {
+        source.invalidate()
+        scheduler.requestSync(SyncReason.MANUAL)
     }
 
     fun withdrawConsent() {

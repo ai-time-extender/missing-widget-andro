@@ -95,6 +95,8 @@ class AccountActions @Inject constructor(
         Topics.unsubscribe(context)
         engine.clearEverything()
         File(context.noBackupFilesDir, "lockscreen").deleteRecursively()
+        // 안전Dream 직접 받기 캐시(목록, 동네 좌표, 상태)도 지운다.
+        File(context.noBackupFilesDir, "direct").deleteRecursively()
         settings.reset()
     }
 }
