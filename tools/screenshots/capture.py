@@ -227,6 +227,12 @@ class Shooter:
         except Exception as e:  # 한 장이 실패해도 나머지는 찍는다
             self.failed.append(title)
             log(f"::warning::{title} 실패: {e}")
+            top = [l.strip() for l in sh("dumpsys activity activities").splitlines() if "ResumedActivity" in l]
+            log(f"맨 위 화면: {top[:2]}")
+            crash = sh("logcat -d -b crash").strip()
+            if crash:
+                log("앱 오류 기록:\n" + "\n".join(crash.splitlines()[-40:]))
+                sh("logcat -c -b crash")
 
 
 def deeplink(uri: str) -> None:
@@ -258,9 +264,14 @@ def run(out: Path) -> int:
             tap_text(("나중에 할게요",))
         wait_for(("찾고 있어요", "설정"), 20)
 
-    def home_place():
-        deeplink("missingwidget://settings")
+    def open_settings():
+        sh(f"am start -W -n {ACTIVITY}")
+        if not find(("저장한 동네",)):
+            tap_text(("설정",), 20, exact=True)
         wait_for(("저장한 동네",), 20)
+
+    def home_place():
+        open_settings()
         tap_text(("정하기",), exact=True)  # 첫째 줄이 '집'
         tap_text(("동 이름",), 15)
         type_text(HOME_DONG)
@@ -305,7 +316,7 @@ def run(out: Path) -> int:
         s.shot("06-seen")
 
     def lockscreen():
-        deeplink("missingwidget://settings")
+        open_settings()
         n = wait_for(("잠금화면에 근처 카드 띄우기",), 20)
         # 스위치는 같은 줄 오른쪽 끝에 있다
         tap(int(w * 0.85), n["center"][1] + 15)
