@@ -142,6 +142,8 @@ def prepare(apk: str, keeper: str | None) -> None:
     c.sh("settings put secure location_mode 3")
     c.sh("input keyevent KEYCODE_WAKEUP")
     c.sh("locksettings set-disabled false")  # 밀어서 여는 잠금화면 (비밀번호 없음)
+    # 앱 설정 화면의 안내대로 잠금화면 시계를 '작게' 둔다(큰 시계는 카드 사진을 가린다).
+    c.sh("settings put secure lockscreen_use_double_line_clock 0")
     c.sh("wm dismiss-keyguard")
     demo_status_bar()
     geo(*FAR)

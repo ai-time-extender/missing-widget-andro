@@ -20,11 +20,12 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * 잠금화면 카드 그림.
+ * 잠금화면 카드 그림. 사진을 되도록 크게 보여 준다.
  *
- * 잠금화면 시계는 기기마다 자리가 다르다. 픽셀은 알림이 없으면 화면 가운데(위에서 약 30~66%)에 큰 시계를,
- * 삼성 등은 위쪽에 시계를 둔다. 어느 쪽이든 사진을 가리지 않도록 카드를 시계 아래 띠(67.5~85%)에
- * 가로로 놓는다: 왼쪽에 사진(세로 3:4), 오른쪽에 이름·옷차림·장소·182 안내. 그 아래는 잠금 아이콘·바로가기 자리로 비운다.
+ * 위 24%는 시계·날짜 자리로 비우고, 아래 15%는 잠금 아이콘·바로가기 자리로 비운다.
+ * 그 사이에 글(이름·옷차림·장소·182 안내) 높이를 먼저 재서 남는 높이를 모두 사진(세로 3:4)에 쓴다.
+ * 잠금화면 시계는 시스템이 그려 앱이 옮길 수 없다. 픽셀처럼 가운데에 큰 시계를 두는 폰은 시계를 '작게'로
+ * 바꾸면 사진이 가리지 않는다(설정 화면에서 안내한다).
  */
 class LockCardRenderer {
 
@@ -41,38 +42,38 @@ class LockCardRenderer {
         val u = widthPx / DESIGN_WIDTH
         canvas.drawColor(BACKGROUND)
 
-        val bandTop = heightPx * BAND_TOP
-        val bandHeight = heightPx * (BAND_BOTTOM - BAND_TOP)
+        val top = heightPx * TOP
+        val bottom = heightPx * BOTTOM
         val side = 24f * u
-
-        // 사진: 앱·위젯과 같은 세로 3:4 칸. 사진은 자르지 않는다.
-        val photoH = minOf(bandHeight, MAX_PHOTO_HEIGHT * u)
-        val photoW = photoH * PhotoFrame.ASPECT
-        val photoRect = RectF(side, bandTop, side + photoW, bandTop + photoH)
-        drawPhoto(canvas, photoRect, 14f * u, photo)
-
-        // 글: 사진 오른쪽에 왼쪽 맞춤으로 쌓고, 사진 높이 안에서 세로 가운데에 둔다.
-        val textLeft = photoRect.right + 16f * u
-        val textWidth = (widthPx - side - textLeft).toInt().coerceAtLeast(1)
+        val textWidth = (widthPx - 2 * side).toInt().coerceAtLeast(1)
         val gap = 6f * u
+
+        // 글을 먼저 잰다. 옷차림이 없거나 "불상"이면 줄째 숨긴다.
         val blocks = buildList {
-            add(layout(card.headline, paint(19f * u, Color.WHITE, bold = true), textWidth, maxLines = 2))
-            // 옷차림이 없거나 "불상"이면 줄째 숨긴다.
-            card.knownDress?.let { add(layout(it, paint(14f * u, BODY), textWidth, maxLines = 2)) }
-            add(layout("${card.geo.areaLabel} · ${dateLabel(card.occurredOn)} 실종", paint(12.5f * u, MUTED), textWidth, maxLines = 2))
-            add(layout("보셨다면 182", paint(14f * u, Color.WHITE, bold = true), textWidth, maxLines = 1))
+            add(layout(card.headline, paint(22f * u, Color.WHITE, bold = true), textWidth, maxLines = 1))
+            card.knownDress?.let { add(layout(it, paint(15f * u, BODY), textWidth, maxLines = 2)) }
+            add(layout("${card.geo.areaLabel} · ${dateLabel(card.occurredOn)} 실종", paint(13f * u, MUTED), textWidth, maxLines = 1))
             add(
                 layout(
-                    "자료 출처: 경찰청 · ${GUIDE_TIME.format(Instant.ofEpochMilli(checkedAt).atZone(zone))} 기준",
-                    paint(11f * u, MUTED), textWidth, maxLines = 2,
+                    "보셨다면 182 · 자료 출처: 경찰청 · ${GUIDE_TIME.format(Instant.ofEpochMilli(checkedAt).atZone(zone))} 기준",
+                    paint(12f * u, MUTED), textWidth, maxLines = 1,
                 ),
             )
         }
         val textHeight = blocks.sumOf { it.height.toDouble() }.toFloat() + gap * (blocks.size - 1)
-        var y = bandTop + maxOf(0f, (photoH - textHeight) / 2f)
+
+        // 사진: 앱·위젯과 같은 세로 3:4 칸. 남는 높이와 화면 너비 안에서 가장 크게. 사진은 자르지 않는다.
+        val photoGap = 16f * u
+        val photoH = minOf(bottom - top - textHeight - photoGap, (widthPx - 2 * side) / PhotoFrame.ASPECT).coerceAtLeast(0f)
+        val photoW = photoH * PhotoFrame.ASPECT
+        val photoLeft = (widthPx - photoW) / 2f
+        val photoRect = RectF(photoLeft, top, photoLeft + photoW, top + photoH)
+        drawPhoto(canvas, photoRect, 18f * u, photo)
+
+        var y = photoRect.bottom + photoGap
         blocks.forEach { block ->
             canvas.save()
-            canvas.translate(textLeft, y)
+            canvas.translate(side, y)
             block.draw(canvas)
             canvas.restore()
             y += block.height + gap
@@ -124,7 +125,7 @@ class LockCardRenderer {
 
     private fun layout(text: String, paint: TextPaint, width: Int, maxLines: Int): StaticLayout =
         StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
-            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER)
             .setLineSpacing(0f, 1.25f)
             .setMaxLines(maxLines)
             .setEllipsize(android.text.TextUtils.TruncateAt.END)
@@ -142,12 +143,9 @@ class LockCardRenderer {
     private companion object {
         const val DESIGN_WIDTH = 390f
 
-        /** 카드 띠: 픽셀의 큰 시계(아래 끝 약 66%) 밑에서 시작해, 잠금 아이콘(약 88%) 위에서 끝난다. */
-        const val BAND_TOP = 0.675f
-        const val BAND_BOTTOM = 0.85f
-
-        /** 키가 큰 화면에서도 사진이 너무 커져 글 자리를 잡아먹지 않게. */
-        const val MAX_PHOTO_HEIGHT = 176f
+        /** 위는 시계·날짜, 아래는 잠금 아이콘·바로가기 자리. */
+        const val TOP = 0.24f
+        const val BOTTOM = 0.85f
         val BACKGROUND = Color.rgb(0x17, 0x19, 0x1C)
         val PHOTO_BG = Color.rgb(0x2E, 0x32, 0x38)
         val SILHOUETTE = Color.rgb(0x4D, 0x53, 0x5C)
