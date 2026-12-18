@@ -54,6 +54,7 @@ class Recorder:
         self.t0 = 0.0
 
     def start(self, name: str) -> None:
+        demo_status_bar()
         c.sh(f"rm -f /sdcard/{name}.mp4")
         self.proc = subprocess.Popen(
             ["adb", "shell", "screenrecord", "--bit-rate", "6000000", "--time-limit", "180", f"/sdcard/{name}.mp4"],
@@ -97,6 +98,20 @@ class Recorder:
 KEEPER_PKG = "app.missingwidget.demo.gpskeeper"
 
 
+def demo_status_bar() -> None:
+    """상태 표시줄을 깔끔하게 (시계 09:30, 배터리 가득, 알림 숨김). 시스템 UI가 다시 뜨면 풀리므로 조각마다 다시 건다."""
+    c.sh("settings put global sysui_demo_allowed 1")
+    for extra in (
+        "-e command enter",
+        "-e command clock -e hhmm 0930",
+        "-e command battery -e level 100 -e plugged false",
+        "-e command network -e wifi show -e level 4 -e fully true",
+        "-e command network -e mobile show -e datatype none -e level 4",
+        "-e command notifications -e visible false",
+    ):
+        c.sh(f"am broadcast -a com.android.systemui.demo {extra}")
+
+
 def keeper_fixes() -> list[str]:
     return [l for l in c.sh("logcat -d -s GpsKeeper").splitlines() if "GpsKeeper" in l]
 
@@ -128,16 +143,7 @@ def prepare(apk: str, keeper: str | None) -> None:
     c.sh("input keyevent KEYCODE_WAKEUP")
     c.sh("locksettings set-disabled false")  # 밀어서 여는 잠금화면 (비밀번호 없음)
     c.sh("wm dismiss-keyguard")
-    c.sh("settings put global sysui_demo_allowed 1")
-    for extra in (
-        "-e command enter",
-        "-e command clock -e hhmm 0930",
-        "-e command battery -e level 100 -e plugged false",
-        "-e command network -e wifi show -e level 4 -e fully true",
-        "-e command network -e mobile show -e datatype none -e level 4",
-        "-e command notifications -e visible false",
-    ):
-        c.sh(f"am broadcast -a com.android.systemui.demo {extra}")
+    demo_status_bar()
     geo(*FAR)
     if keeper:
         start_keeper(keeper)
@@ -182,9 +188,34 @@ def unlock() -> None:
     time.sleep(2)
 
 
+def widget_texts() -> str:
+    try:
+        root = ET.fromstring(c.dev().dump_hierarchy())
+    except Exception:  # noqa: BLE001
+        return ""
+    return " | ".join(t for n in root.iter("node") if n.get("package") == c.PKG for t in (n.get("text", ""),) if t)
+
+
+def show_widget_page() -> bool:
+    """위젯은 홈 화면 둘째 쪽에 놓인다. 런처가 다시 뜨면 첫 쪽으로 돌아가므로, 위젯이 안 보이면 쪽을 넘겨 찾는다."""
+    if widget_bounds():
+        return True
+    w, h = c.size()
+    c.sh("input keyevent KEYCODE_WAKEUP")
+    c.sh("input keyevent KEYCODE_HOME")
+    time.sleep(2)
+    for _ in range(3):
+        if widget_bounds():
+            return True
+        c.sh(f"input swipe {int(w * 0.85)} {int(h * 0.5)} {int(w * 0.15)} {int(h * 0.5)} 250")
+        time.sleep(2)
+    return widget_bounds() is not None
+
+
 def widget_shows(names: tuple[str, ...]) -> bool:
-    # 위젯 글자는 런처 창 안에 있지만 앱 패키지 이름을 달고 나온다. 앱은 닫혀 있으니 패키지로 거르지 않는다.
-    return c.find(names) is not None
+    show_widget_page()
+    texts = widget_texts()
+    return any(n in texts for n in names)
 
 
 def back_to_nearby() -> None:
@@ -376,6 +407,7 @@ def run(out: Path, wait_minutes: int) -> int:
         unlock()
 
         # ---- 2조각: 앱을 닫은 채 이동 ----
+        show_widget_page()
         r.start("02-move")
         r.caption("앱을 열지 않은 채 1km 넘게 이동 (강남역 → 망원동)\nApp stays closed while the user moves (>1 km)")
         time.sleep(3)
@@ -395,8 +427,7 @@ def run(out: Path, wait_minutes: int) -> int:
                 break
             if time.time() - last_note > 300:
                 last_note = time.time()
-                c.log(f"기다리는 중: 이동 뒤 {round((time.time() - moved_at) / 60, 1)}분, 화면: {c.screen_texts()[:300]}")
-                c.sh("input keyevent KEYCODE_WAKEUP")
+                c.log(f"기다리는 중: 이동 뒤 {round((time.time() - moved_at) / 60, 1)}분, 위젯: {widget_texts()[:200] or '(안 보임)'}")
             time.sleep(10)
         if not changed:
             diagnose("위젯이 바뀌지 않음")
@@ -404,6 +435,7 @@ def run(out: Path, wait_minutes: int) -> int:
         else:
             waited = (time.time() - moved_at) / 60
             c.log(f"위젯이 바뀜: 이동 뒤 {waited:.1f}분")
+            show_widget_page()
             r.start("03-updated")
             r.segments[-1]["gap_before_min"] = max(1, round(waited))
             r.caption("백그라운드 위치로 위젯이 새 동네 실종자로 바뀜\nWidget updates in the background with nearby cases")
@@ -416,6 +448,7 @@ def run(out: Path, wait_minutes: int) -> int:
             time.sleep(8)
             r.stop()
             unlock()
+            show_widget_page()
             time.sleep(2)
             try:
                 in_app(r)
