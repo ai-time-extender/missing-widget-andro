@@ -1,0 +1,84 @@
+시스템 언어: ko-KR, 시간대: Asia/Seoul
+GPS 보조 앱: 7줄, 마지막 12-18 20:01:18.267  5146  5146 I GpsKeeper: fused 37.4979,127.0276
+uiautomator2 연결: sdk_gphone64_x86_64
+녹화 시작: 01-onboarding
+녹화 끝: 01-onboarding (74.54초)
+녹화 시작: 01b-lock-before
+녹화 끝: 01b-lock-before (5.0초)
+녹화 시작: 02-move
+녹화 끝: 02-move (12.0초)
+기다리는 중: 이동 뒤 0.2분, 위젯: 근처에서 찾고 있는 사람이 없어요 | 현재 위치 · 20:02 확인
+기다리는 중: 이동 뒤 5.3분, 위젯: 근처에서 찾고 있는 사람이 없어요 | 현재 위치 · 20:02 확인
+위젯이 바뀜: 이동 뒤 7.7분
+녹화 시작: 03-updated
+녹화 끝: 03-updated (9.0초)
+녹화 시작: 04-lock-after
+녹화 끝: 04-lock-after (8.0초)
+녹화 시작: 05-widget
+위젯 크기 바꾸기 +0열 +2행: (67, 223, 1013, 811) → (67, 223, 1013, 1441)
+위젯 크기 바꾸기 -2열 -2행: (67, 223, 1013, 1441) → (67, 223, 519, 811)
+녹화 끝: 05-widget (73.58초)
+녹화 시작: 06-in-app
+::warning::앱 안 장면 실패: ('찾고 있어요',) 를 찾지 못했습니다. 화면: 뒤로 | 실종자 정보 | 사진이 등록되지 않았어요 | 김 | 사진이 등록되지 않았어요 | 지금 찾는 중 · 2일째 | 김하늘 8세 · 남 | 1시간 22분 전 공개 | 구분 | 아동(18세 미만) | 실종일 | 2026년 12월 17일 | 장소 | 서울 마포구 망원동 망원시장 앞 | 옷차림 | 노란색 우비, 남색 트레이닝 바지, 분홍색 운동화, 파란 공룡 그림 책가방 | 키 · 몸무게 | 125cm · 24kg | 봤어요 · 182에 알리기 | 자료 출처: 경찰청 · 12월 18일 20:10 기준 |  9:30 | 오후 9:30 | Wi-Fi 신호가 강합니다. | 배터리 100퍼센트
+--- 진단: 앱 안 장면
+화면: 뒤로 | 실종자 정보 | 사진이 등록되지 않았어요 | 김 | 사진이 등록되지 않았어요 | 지금 찾는 중 · 2일째 | 김하늘 8세 · 남 | 1시간 22분 전 공개 | 구분 | 아동(18세 미만) | 실종일 | 2026년 12월 17일 | 장소 | 서울 마포구 망원동 망원시장 앞 | 옷차림 | 노란색 우비, 남색 트레이닝 바지, 분홍색 운동화, 파란 공룡 그림 책가방 | 키 · 몸무게 | 125cm · 24kg | 봤어요 · 182에 알리기 | 자료 출처: 경찰청 · 12월 18일 20:10 기준 |  9:30 | 오후 9:30 | Wi-Fi 신호가 강합니다. | 배터리 100퍼센트
+dumpsys location:
+      last location=Location[gps 37.555998,126.902000 hAcc=5.0 et=+13m59s912ms alt=0.0 vAcc=0.5 mslAlt=-22.42352941176469 mslAltAcc=0.5682429 vel=0.0 sAcc=0.5 bear=0.0 bAcc=30.0 {Bundle[{satellites=0, maxCn0=0, meanCn0=0}]}]
+      last location=null
+      last location=Location[fused 37.555998,126.902000 hAcc=5.0 et=+13m59s912ms alt=0.0 vAcc=0.5 mslAlt=-22.42352941176469 mslAltAcc=0.5682429 vel=0.0 sAcc=0.5]
+      service: ProviderRequest[@+1s0ms, HIGH_ACCURACY, WorkSource{10209 app.missingwidget.demo.gpskeeper}]
+        10143/com.google.android.gms[fused_location_provider]/04086734 Request[@+1s0ms HIGH_ACCURACY, hiddenFromAppOps, WorkSource{10209 app.missingwidget.demo.gpskeeper}]
+        10209/app.missingwidget.demo.gpskeeper/2BC068A3 Request[@+1s0ms HIGH_ACCURACY, WorkSource{10209 app.missingwidget.demo.gpskeeper}]
+      last location=Location[gps 37.555998,126.902000 hAcc=5.0 et=+13m59s912ms alt=0.0 vAcc=0.5 mslAlt=-22.42352941176469 mslAltAcc=0.5682429 vel=0.0 sAcc=0.5 bear=0.0 bAcc=30.0 {Bundle[{satellites=0, maxCn0=0, meanCn0=0}]}]
+      10209/app.missingwidget.demo.gpskeeper: min/max interval = 1s/1s, total/active/foreground duration = +12m51s131ms/+12m51s119ms/+12m51s119ms, locations = 568
+    12-18 20:01:11.160: gps provider +registration 10209/app.missingwidget.demo.gpskeeper/2BC068A3 -> Request[@+1s0ms HIGH_ACCURACY, WorkSource{10209 app.missingwidget.demo.gpskeeper}]
+    12-18 20:01:11.181: gps provider request = ProviderRequest[@+1s0ms, HIGH_ACCURACY, WorkSource{10209 app.missingwidget.demo.gpskeeper}]
+    12-18 20:01:11.688: gps provider +registration 10143/com.google.android.gms[fused_location_provider]/04086734 -> Request[@+1s0ms HIGH_ACCURACY, hiddenFromAppOps, WorkSource{10209 app.missingwidget.demo.gpskeeper}]
+    12-18 20:13:30.416: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/2BC068A3
+    12-18 20:13:31.418: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/2BC068A3
+    12-18 20:13:32.476: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/2BC068A3
+    12-18 20:13:34.417: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/2BC068A3
+    12-18 20:13:35.513: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/2BC068A3
+    12-18 20:13:36.450: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/2BC068A3
+    12-18 20:13:38.426: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/2BC068A3
+    12-18 20:13:40.425: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/2BC068A3
+    12-18 20:13:41.424: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/2BC068A3
+    12-18 20:13:42.425: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/2BC068A3
+    12-18 20:13:43.425: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/2BC068A3
+    12-18 20:13:44.424: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/2BC068A3
+    12-18 20:13:45.426: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/2BC068A3
+    12-18 20:13:47.425: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/2BC068A3
+    12-18 20:13:48.425: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/2BC068A3
+    12-18 20:13:49.425: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/2BC068A3
+    12-18 20:13:50.425: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/2BC068A3
+    12-18 20:13:51.425: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/2BC068A3
+    12-18 20:13:52.426: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/2BC068A3
+권한: android.permission.ACCESS_COARSE_LOCATION android.permission.ACCESS_BACKGROUND_LOCATION android.permission.ACCESS_COARSE_LOCATION: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED|524288] android.permission.ACCESS_BACKGROUND_LOCATION: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED|RESTRICTION_INSTALLER_EXEMPT]
+GPS 보조 앱: 1139줄, 마지막 ['12-18 20:14:00.428  5146  5146 I GpsKeeper: fused 37.5559983,126.902', '12-18 20:14:02.431  5146  5146 I GpsKeeper: gps 37.555998333333335,126.902', '12-18 20:14:02.432  5146  5146 I GpsKeeper: fused 37.5559983,126.902']
+앱 로그(끝):
+12-18 20:11:45.692  5567  5612 D WM-Processor: Processor: processing WorkGenerationalId(workSpecId=978b7b18-ba9d-4980-bbea-838baa028709, generation=0)
+12-18 20:11:45.692  5567  5612 D WM-Processor: Work WorkGenerationalId(workSpecId=978b7b18-ba9d-4980-bbea-838baa028709, generation=0) is already enqueued for processing
+12-18 20:11:45.695  5567  5567 D WM-WorkerWrapper: Starting work for androidx.glance.session.SessionWorker
+12-18 20:12:31.095  5567  5567 D GlanceSessionManager: Closing session appWidget-2 wasOpen=false hasError=false events=[]
+12-18 20:12:31.096  5567  5612 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=978b7b18-ba9d-4980-bbea-838baa028709, class=androidx.glance.session.SessionWorker, tags={ androidx.glance.session.SessionWorker } ]
+12-18 20:12:31.097  5567  5567 D WM-Processor: Processor 978b7b18-ba9d-4980-bbea-838baa028709 executed; reschedule = false
+12-18 20:12:31.097  5567  5567 D WM-SystemJobService: 978b7b18-ba9d-4980-bbea-838baa028709 executed on JobScheduler
+12-18 20:12:31.102  5567  5612 D WM-GreedyScheduler: Cancelling work ID 978b7b18-ba9d-4980-bbea-838baa028709
+12-18 20:13:04.060  5567  5567 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=false callback=android.view.ViewRootImpl$$ExternalSyntheticLambda11@8a4353a
+12-18 20:13:04.328  5567  5573 I p.missingwidget: CollectorTransition concurrent mark compact GC freed 9837KB AllocSpace bytes, 2(40KB) LOS objects, 49% free, 14MB/29MB, paused 107us,2.848ms total 282.691ms
+12-18 20:13:04.715  5567  5567 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-18 20:13:04.715  5567  5567 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-18 20:13:04.763  5567  5615 I EGL_emulation: Opening libGLESv1_CM_emulation.so
+12-18 20:13:04.764  5567  5615 I EGL_emulation: Opening libGLESv2_emulation.so
+12-18 20:13:04.802  5567  5615 W HWUI    : Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-18 20:13:05.139  5567  5567 I Choreographer: Skipped 30 frames!  The application may be doing too much work on its main thread.
+12-18 20:13:06.432  5567  5578 I HWUI    : Davey! duration=1122ms; Flags=0, FrameTimelineVsyncId=39083, IntendedVsync=784762984430, Vsync=784762984430, InputEventId=0, HandleInputStart=784770963812, AnimationStart=784770965074, PerformTraversalsStart=785008679131, DrawStart=785201603684, FrameDeadline=784779651096, FrameInterval=784770959386, FrameStartTime=16666666, SyncQueued=785237349780, SyncStart=785237380626, IssueDrawCommandsStart=785237448487, SwapBuffers=785843615637, FrameCompleted=785885694816, DequeueBufferDuration=4507, QueueBufferDuration=4525411, GpuCompleted=785885639143, SwapBuffersCompleted=785885694816, DisplayPresentTime=8391161888039530317, CommandSubmissionCompleted=785843615637, 
+12-18 20:13:10.539  5567  5567 D AutofillManager: Fill dialog is enabled:false, hints=[password, passwordAuto, creditCardNumber, creditCardSecurityCode, creditCardExpirationDate]
+12-18 20:13:10.578  5567  5567 W p.missingwidget: Accessing hidden method Landroid/view/ViewTreeObserver;->dispatchOnScrollChanged()V (unsupported, reflection, allowed)
+12-18 20:13:10.661  5567  5615 D EGL_emulation: app_time_stats: avg=1844.62ms min=105.42ms max=4156.64ms count=3
+12-18 20:13:16.762  5567  5615 D EGL_emulation: app_time_stats: avg=333.40ms min=9.75ms max=5344.57ms count=18
+12-18 20:13:24.204  5567  5615 D EGL_emulation: app_time_stats: avg=669.08ms min=14.67ms max=6831.86ms count=11
+12-18 20:13:25.080  5567  5567 D VRI[MainActivity]: visibilityChanged oldVisibility=true newVisibility=false
+12-18 20:13:36.869  5567  5567 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-18 20:13:36.869  5567  5567 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+녹화 끝: 06-in-app (60.92초)
