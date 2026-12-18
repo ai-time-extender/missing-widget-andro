@@ -57,7 +57,7 @@ fun WelcomeScreen(onStart: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             PrimaryButton("시작하기", onClick = onStart, enabled = ageOk)
             Spacer(Modifier.height(12.dp))
-            SourceFooter("자료 출처: 경찰청 안전Dream")
+            SourceFooter("자료 출처: 경찰청 안전Dream · 정부 기관 앱이 아닙니다")
         },
     ) {
         Spacer(Modifier.height(24.dp))

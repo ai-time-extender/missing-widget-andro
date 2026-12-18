@@ -44,6 +44,10 @@ jobs:
           base="https://${OWNER,,}.github.io/${REPO}/"
           python3 -I tools/relay/fetch_safe182.py --out site --base-url "$base"
 
+      # 개인정보처리방침 같은 고정 페이지(Google Play 등록에 쓰는 주소)를 같은 Pages에 함께 올린다.
+      - name: 고정 페이지 넣기
+        run: cp -R tools/relay/pages/. site/
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
