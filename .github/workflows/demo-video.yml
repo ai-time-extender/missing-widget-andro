@@ -105,6 +105,7 @@ jobs:
             video/contact-sheet.png
             video/timeline.json
             video/record.log
+            video/0*.mp4
           retention-days: 30
           if-no-files-found: ignore
 
@@ -121,6 +122,8 @@ jobs:
           for f in location-demo.mp4 contact-sheet.png timeline.json record.log; do
             [ -f "video/$f" ] && cp "video/$f" "store/$folder/"
           done
+          # 자막만 고쳐 다시 이을 수 있게 녹화 원본 조각도 둔다.
+          mkdir -p "store/$folder/raw" && cp video/0*.mp4 "store/$folder/raw/" 2>/dev/null || true
           cd store
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

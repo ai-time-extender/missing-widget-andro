@@ -190,7 +190,8 @@ def run(out: Path, wait_minutes: int) -> int:
         always.click()
         time.sleep(3)
         c.dev().press("back")
-        c.wait_for(("찾고 있어요", "근처에서 찾고 있는 사람이 없어요", "기준 위치가 없어요", "홈 화면에 위젯을 두면"), 60)
+        c.wait_for(("근처에서 찾고 있는 사람이 없어요", "기준 위치가 없어요"), 60)
+        time.sleep(1)
         r.caption("지금 위치(강남역) 근처에는 실종 신고 없음\nNo cases near the current location")
         time.sleep(4)
         if c.find(("기준 위치가 없어요",)):
