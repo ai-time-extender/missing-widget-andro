@@ -87,19 +87,25 @@ def main() -> int:
     p.add_argument("--dir", required=True)
     p.add_argument("--font", required=True)
     p.add_argument("--out", required=True)
+    p.add_argument("--skip", nargs="*", default=[], help="빼고 이을 조각 이름 앞부분 (예: 05 06)")
+    p.add_argument("--speed", type=float, default=1.0, help="녹화 조각 재생 배속 (안내 화면은 그대로)")
+    p.add_argument("--intro-seconds", type=float, default=6)
     a = p.parse_args()
     d = Path(a.dir)
     segments = json.loads((d / "timeline.json").read_text(encoding="utf-8"))
-    work = d / "work"
+    work = d / f"work-{Path(a.out).stem}"
     work.mkdir(exist_ok=True)
+    sp = a.speed
     tx = Text(work, Path(a.font).resolve())
 
     def card(name: str, lines: list[str], seconds: float, size: int) -> Path:
         color = ["-f", "lavfi", "-i", f"color=c={BG}:s={W}x{H}:r=30:d={seconds}"]
         return encode(color, [*tx.block(lines, H / 2, size), tx.note(), "setsar=1"], work / f"{name}.mp4")
 
-    parts = [card("intro", INTRO, 6, 36)]
+    parts = [card("intro", INTRO, a.intro_seconds, 36)]
     for i, seg in enumerate(segments):
+        if any(seg["name"].startswith(x) for x in a.skip):
+            continue
         src = d / seg["file"]
         if not src.exists():
             print(f"조각 없음: {src}")
@@ -109,14 +115,14 @@ def main() -> int:
             parts.append(card(f"gap-{i}", [f"약 {m}분 뒤 (앱은 계속 닫혀 있음)", f"About {m} min later (app still closed)"], 3, 44))
         # 화면이 멈춰 있으면 screenrecord는 프레임을 한두 장만 남긴다(길이 0인 파일도 나온다).
         # 녹화한 길이만큼의 바탕 위에 폰 화면을 얹고, 끝난 뒤에는 마지막 장면을 그대로 둔다.
-        dur = float(seg["duration"])
+        dur = float(seg["duration"]) / sp
         graph = [
-            f"[1:v]setpts=PTS-STARTPTS,scale=-2:{H - TOP - BOTTOM},setsar=1[phone]",
+            f"[1:v]setpts=(PTS-STARTPTS)/{sp},scale=-2:{H - TOP - BOTTOM},setsar=1[phone]",
             f"[0:v][phone]overlay=x=(W-w)/2:y={TOP}:eof_action=repeat:shortest=0",
         ]
         texts: list[str] = []
         for cap in seg["captions"]:
-            texts += tx.block(cap["text"].splitlines(), TOP / 2, 34, f"gte(t,{cap['start']})*lt(t,{cap['end']})")
+            texts += tx.block(cap["text"].splitlines(), TOP / 2, 34, f"gte(t,{cap['start'] / sp:.2f})*lt(t,{cap['end'] / sp:.2f})")
         texts += [tx.note(), "setsar=1"]
         dst = work / f"seg-{i}.mp4"
         run([

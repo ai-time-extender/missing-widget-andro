@@ -8,6 +8,8 @@
   3. '항상 허용'(백그라운드 위치) 요청과 설정 화면
   4. 홈 화면에 위젯 추가, 잠금화면 카드 켜기 (처음 위치는 예시 인물들과 먼 강남역이라 '없어요')
   5. 앱을 닫은 채 위치를 망원동으로 옮김 → 위젯과 잠금화면이 그 동네 실종자로 바뀜
+  6. 위젯을 눌러 앱 안의 실종자 정보, 182 안내, 근처 목록
+  7. 설정에서 집·직장 동네 정하기
 
     python3 record.py --apk app-debug.apk --keeper gps-keeper.apk --out video
 
@@ -29,6 +31,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "screenshots"))
 import capture as c  # noqa: E402
 
+HOME_DONG = c.HOME_DONG  # 망원1동: 집 (옮겨 간 곳)
+WORK_DONG = "역삼1동"  # 강남역 근처: 직장 (처음 있던 곳)
 FAR = (37.4979, 127.0276)  # 강남역: 예시 인물(마포구)과 10km 넘게 떨어진 곳
 NEAR = (c.LAT, c.LNG)  # 망원동: 예시 인물 김하늘이 있는 곳
 
@@ -64,6 +68,8 @@ class Recorder:
         caps.append({"start": now, "end": None, "text": text})
 
     def stop(self) -> None:
+        if self.proc is None:
+            return
         seg = self.segments[-1]
         dur = round(time.time() - self.t0, 2)
         for cap in seg["captions"]:
@@ -77,6 +83,7 @@ class Recorder:
             except subprocess.TimeoutExpired:
                 self.proc.kill()
         time.sleep(3)  # 파일이 닫힐 때까지
+        self.proc = None
         c.adb("pull", f"/sdcard/{seg['name']}.mp4", str(self.out / seg["file"]), timeout=120)
         c.log(f"녹화 끝: {seg['name']} ({dur}초)")
 
@@ -168,6 +175,61 @@ def unlock() -> None:
 def widget_shows(names: tuple[str, ...]) -> bool:
     # 위젯 글자는 런처 창 안에 있지만 앱 패키지 이름을 달고 나온다. 앱은 닫혀 있으니 패키지로 거르지 않는다.
     return c.find(names) is not None
+
+
+def back_to_nearby() -> None:
+    for _ in range(3):
+        if c.find(("찾고 있어요",), exact=True):
+            return
+        c.dev().press("back")
+        time.sleep(1.5)
+    if not c.find(("찾고 있어요",), exact=True):
+        c.sh(f"am start -W -n {c.ACTIVITY}")
+    c.wait_for(("찾고 있어요",), 20, exact=True)
+
+
+def in_app(r: Recorder) -> None:
+    """앱 안에서 실종자 정보가 어떻게 보이는지, 집·직장 동네를 어떻게 정하는지."""
+    w, h = c.size()
+    # ---- 5조각: 위젯 → 상세 → 182 안내 → 근처 목록 ----
+    r.start("05-in-app")
+    r.caption("위젯을 누르면 앱에서 자세한 정보를 봄\nTap the widget to see the case in the app")
+    time.sleep(2)
+    c.tap_text(("김하늘",), 20)
+    c.wait_for(("봤어요 · 182에 알리기",), 30)
+    time.sleep(4)
+    r.caption("인상착의·옷차림·마지막으로 본 곳\nDescription, clothing and last-seen place")
+    c.sh(f"input swipe {w // 2} {int(h * 0.75)} {w // 2} {int(h * 0.35)} 800")
+    time.sleep(5)
+    r.caption("봤다면 182 신고 안내로 바로 연결\n'I saw them' leads to the 182 police hotline")
+    c.tap_text(("봤어요 · 182에 알리기",), 10)
+    c.wait_for(("182에 이렇게",), 20)
+    time.sleep(5)
+    back_to_nearby()
+    r.caption("앱 첫 화면: 내 근처 실종자 카드\nIn-app list of nearby cases")
+    time.sleep(4)
+    c.sh(f"input swipe {int(w * 0.85)} {int(h * 0.55)} {int(w * 0.12)} {int(h * 0.55)} 250")
+    time.sleep(4)
+    r.stop()
+
+    # ---- 6조각: 설정에서 집·직장 동네 ----
+    r.start("06-places")
+    c.tap_text(("설정",), 20, exact=True)
+    c.wait_for(("저장한 동네",), 20)
+    r.caption("위치를 쓰지 않는 '저장한 동네만' 보기도 고를 수 있음\nUsers can choose saved places only (no location)")
+    time.sleep(6)
+    r.caption("집·직장 동네 정하기\nSave home and work neighborhoods")
+    for slot, dong in (("집", HOME_DONG), ("직장", WORK_DONG)):
+        c.tap_text(("정하기",), 15, exact=True)  # 아직 정하지 않은 첫 줄
+        c.wait_for((f"{slot} 동네 정하기",), 15)
+        c.type_text(dong)
+        c.tap_text((dong,), 20, label_only=True)
+        time.sleep(2)
+        c.wait_for((dong,), 10)
+    time.sleep(2)
+    r.caption("위치를 쓸 수 없을 때는 저장한 동네 주변을 보여 줌\nSaved places are used when location is unavailable")
+    time.sleep(6)
+    r.stop()
 
 
 def run(out: Path, wait_minutes: int) -> int:
@@ -276,6 +338,13 @@ def run(out: Path, wait_minutes: int) -> int:
             time.sleep(8)
             r.stop()
             unlock()
+            time.sleep(2)
+            try:
+                in_app(r)
+            except Exception as e:  # noqa: BLE001  앱 안 장면이 실패해도 위치 시연 영상은 남긴다
+                c.log(f"::warning::앱 안 장면 실패: {e}")
+                diagnose("앱 안 장면")
+                r.stop()
     except Exception as e:  # noqa: BLE001
         ok = False
         c.log(f"::error::녹화 중 실패: {e}")
