@@ -1,0 +1,28 @@
+시스템 언어: ko-KR, 시간대: Asia/Seoul
+GPS 보조 앱: 7줄, 마지막 12-18 21:25:50.357  5010  5010 I GpsKeeper: fused 37.4979,127.0276
+uiautomator2 연결: sdk_gphone64_x86_64
+녹화 시작: 01-onboarding
+녹화 끝: 01-onboarding (84.86초)
+녹화 시작: 01b-lock-before
+녹화 끝: 01b-lock-before (5.0초)
+녹화 시작: 02-move
+녹화 끝: 02-move (12.0초)
+기다리는 중: 이동 뒤 0.2분, 위젯: 근처에서 찾고 있는 사람이 없어요 | 현재 위치 · 21:27 확인
+기다리는 중: 이동 뒤 5.3분, 위젯: 근처에서 찾고 있는 사람이 없어요 | 현재 위치 · 21:27 확인
+위젯이 바뀜: 이동 뒤 7.6분
+녹화 시작: 03-updated
+녹화 끝: 03-updated (9.0초)
+녹화 시작: 04-lock-after
+녹화 끝: 04-lock-after (8.0초)
+녹화 시작: 05-widget
+위젯 크기 바꾸기 +0열 +2행: (67, 223, 1013, 811) → (67, 223, 1013, 1441)
+위젯 크기 바꾸기 -2열 -2행: (67, 223, 1013, 1441) → (67, 223, 519, 811)
+녹화 끝: 05-widget (83.27초)
+녹화 시작: 06-in-app
+녹화 끝: 06-in-app (45.68초)
+녹화 시작: 07-places
+apkutils is not installed, install it with 'pip install adbutils[apk]'
+push apk to device: /data/local/tmp/unknown.apk
+install to android system ...
+successfully installed, time used 2.7 seconds
+녹화 끝: 07-places (46.99초)
