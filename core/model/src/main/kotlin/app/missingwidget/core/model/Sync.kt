@@ -14,6 +14,9 @@ enum class SyncReason {
     WIDGET_UPDATE,
     BOOT,
     MANUAL,
+
+    /** 네트워크 없이 기기 안 정보로만 다시 그린다(24시간 사진 가림, 부팅·앱 시작 직후 점검). */
+    EXPIRY_CHECK,
 }
 
 /**
@@ -69,6 +72,8 @@ object SyncPlanner {
         radiusMeters: Int,
         movedSinceLastNearby: Boolean,
         hasEverFetched: Boolean,
+        /** 마지막으로 근처를 받은 기준(저장한 동네 위치·반경)이 지금 설정과 다르다. */
+        originsChanged: Boolean = false,
     ): SyncPlan {
         if (signal?.hideAll == true) return SyncPlan(clearEverything = true)
         val removeIds = signal?.removed.orEmpty()
@@ -86,18 +91,20 @@ object SyncPlanner {
             SyncReason.FCM -> SyncPlan(
                 removeIds = removeIds,
                 fetchChanges = signal?.versionOnly == true,
-                fetchNearby = !hasEverFetched || signal?.resync == true || relevantAdd,
+                fetchNearby = !hasEverFetched || originsChanged || signal?.resync == true || relevantAdd,
             )
 
             SyncReason.PERIODIC,
             SyncReason.WIDGET_UPDATE,
-            -> if (!hasEverFetched || movedSinceLastNearby) {
+            -> if (!hasEverFetched || movedSinceLastNearby || originsChanged) {
                 SyncPlan(removeIds = removeIds, fetchNearby = true)
             } else {
                 SyncPlan(removeIds = removeIds, fetchChanges = true)
             }
 
-            SyncReason.SEARCHING_EXPIRED -> SyncPlan(removeIds = removeIds)
+            SyncReason.SEARCHING_EXPIRED,
+            SyncReason.EXPIRY_CHECK,
+            -> SyncPlan(removeIds = removeIds)
         }
     }
 

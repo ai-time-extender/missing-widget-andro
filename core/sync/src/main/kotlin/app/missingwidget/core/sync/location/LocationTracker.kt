@@ -8,7 +8,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
+import android.location.Location
+import android.os.SystemClock
 import app.missingwidget.core.model.LatLng
+import app.missingwidget.core.model.LocationPolicy
+import app.missingwidget.core.model.StoredLocation
 import app.missingwidget.core.model.coarse
 import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.LocationRequest
@@ -50,9 +54,12 @@ class LocationTracker @Inject constructor(@ApplicationContext private val contex
         client.removeLocationUpdates(pendingIntent())
     }
 
-    /** 앱 화면이 열려 있을 때 한 번 받는 대략 위치. 소수점 둘째 자리로 잘라 돌려준다. */
+    /**
+     * 앱 화면이 열려 있을 때 한 번 받는 대략 위치. 소수점 둘째 자리로 자르고, 위치를 실제로 잰 시각을 함께 준다.
+     * 지금 위치를 못 받으면 마지막 위치로 대신하되, 6시간보다 오래된 위치는 버린다(오래된 좌표를 지금 위치로 저장하지 않게).
+     */
     @SuppressLint("MissingPermission")
-    suspend fun currentCoarse(): LatLng? {
+    suspend fun currentCoarse(): StoredLocation? {
         if (!hasCoarse()) return null
         val request = CurrentLocationRequest.Builder()
             .setPriority(Priority.PRIORITY_BALANCED_POWER_ACCURACY)
@@ -61,7 +68,7 @@ class LocationTracker @Inject constructor(@ApplicationContext private val contex
         val location = runCatching { client.getCurrentLocation(request, null).await() }.getOrNull()
             ?: runCatching { client.lastLocation.await() }.getOrNull()
             ?: return null
-        return LatLng(location.latitude, location.longitude).coarse()
+        return toStored(location)
     }
 
     private fun pendingIntent(): PendingIntent {
@@ -73,7 +80,15 @@ class LocationTracker @Inject constructor(@ApplicationContext private val contex
     private fun granted(permission: String) =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
-    private companion object {
-        const val MIN_DISTANCE_METERS = 1_000f
+    companion object {
+        private const val MIN_DISTANCE_METERS = 1_000f
+
+        /** 위치를 실제로 잰 시각(벽시계)을 기기가 켜진 뒤 흐른 시간으로 계산한다. 6시간보다 오래된 위치는 null. */
+        fun toStored(location: Location): StoredLocation? {
+            val ageMs = (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000
+            if (ageMs > LocationPolicy.LOCATION_MAX_AGE_MS) return null
+            val at = System.currentTimeMillis() - ageMs.coerceAtLeast(0)
+            return StoredLocation(LatLng(location.latitude, location.longitude).coarse(), at)
+        }
     }
 }

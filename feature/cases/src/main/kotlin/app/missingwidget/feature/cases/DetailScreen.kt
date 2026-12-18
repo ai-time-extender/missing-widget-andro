@@ -86,7 +86,7 @@ fun DetailScreen(
             color = MwColors.Ink,
         )
         Spacer(Modifier.height(2.dp))
-        Text(publishedAgo(card.firstSeenAt, state.now), style = MaterialTheme.typography.labelSmall, color = MwColors.Subtle)
+        Text(firstCheckedAgo(card.firstSeenAt, state.now), style = MaterialTheme.typography.labelSmall, color = MwColors.Subtle)
         Spacer(Modifier.height(14.dp))
 
         val d = state.detail

@@ -49,4 +49,16 @@ class LocationPolicyTest {
         assertFalse(LocationPolicy.movedEnough(MANGWON, LatLng(37.5600, 126.9020))) // 약 450m
         assertTrue(LocationPolicy.movedEnough(MANGWON, SEOGYO)) // 약 1.5km
     }
+
+    @Test
+    fun coverageKeyChangesWithPlaceOrRadiusButNotWithCurrentJitter() {
+        val a = LocationPolicy.resolve(UserSettings(lastLocation = StoredLocation(MANGWON, NOW), savedPlaces = listOf(home)), NOW).all
+        val jitter = LocationPolicy.resolve(UserSettings(lastLocation = StoredLocation(SEOGYO, NOW), savedPlaces = listOf(home)), NOW).all
+        assertEquals(LocationPolicy.coverageKey(a, 5), LocationPolicy.coverageKey(jitter, 5))
+        assertTrue(LocationPolicy.coverageKey(a, 5) != LocationPolicy.coverageKey(a, 3))
+
+        val moved = home.copy(point = LatLng(37.500, 127.036))
+        val b = LocationPolicy.resolve(UserSettings(lastLocation = StoredLocation(MANGWON, NOW), savedPlaces = listOf(moved)), NOW).all
+        assertTrue(LocationPolicy.coverageKey(a, 5) != LocationPolicy.coverageKey(b, 5))
+    }
 }

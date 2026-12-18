@@ -58,4 +58,28 @@ class WallpaperPolicyTest {
         assertEquals(2, s2.changesToday)
         assertEquals(null, WallpaperPolicy.afterRestore(s2).currentCaseId)
     }
+
+    @Test
+    fun correctedContentRedrawsEvenWhenCapped() {
+        // 외부 검토 2: 같은 사람이라도 사진·내용이 바뀌면 예전 사진이 남지 않게 바로 다시 그린다.
+        val capped = WallpaperState(currentCaseId = "a", changesToday = 6, dayKey = today, lastChangedAt = NOW - 60_000, renderedSignature = "old")
+        assertEquals(
+            WallpaperAction.Show("a"),
+            WallpaperPolicy.decide(capped, true, "a", setOf("a"), synced, NOW, today, topSignature = "new"),
+        )
+        assertEquals(
+            WallpaperAction.Keep,
+            WallpaperPolicy.decide(capped, true, "a", setOf("a"), synced, NOW, today, topSignature = "old"),
+        )
+    }
+
+    @Test
+    fun redrawingSameCaseDoesNotCountAsChange() {
+        val state = WallpaperState(currentCaseId = "a", changesToday = 3, dayKey = today, lastChangedAt = NOW - HOUR, renderedSignature = "old")
+        val after = WallpaperPolicy.afterShow(state, "a", NOW, today, signature = "new")
+        assertEquals(3, after.changesToday)
+        assertEquals(NOW - HOUR, after.lastChangedAt)
+        assertEquals("new", after.renderedSignature)
+        assertEquals(null, WallpaperPolicy.afterRestore(after).renderedSignature)
+    }
 }

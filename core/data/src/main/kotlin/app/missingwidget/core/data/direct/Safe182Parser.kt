@@ -54,6 +54,8 @@ data class Safe182Page(
     val fieldNames: List<String>,
     /** 사진이 응답 안에 base64로 들어 있는 경우: 건 ID → base64 */
     val inlinePhotos: Map<String, String>,
+    /** 원본 목록 각 행의 고유 값(신고 번호, 없으면 행 내용의 해시). 건너뛴 행도 담아 중복·누락을 센다. */
+    val rowKeys: List<String> = emptyList(),
 )
 
 class Safe182Exception(val code: String, message: String) : Exception(message)
@@ -66,8 +68,13 @@ object Safe182Parser {
     const val UNKNOWN_NAME = "이름 미상"
     private val json = Json { ignoreUnknownKeys = true }
     private const val PHOTO_BASE = "https://www.safe182.go.kr/api/lcm/imgView.do?msspsnIdntfccd="
-    private val dongToken = Regex("^[가-힣0-9·.]+(동|읍|면|리|가)$")
+    /** 동·읍·면·리·가. 한글로 시작해야 한다("101동" 같은 건물 동은 아니다). */
+    private val dongToken = Regex("^[가-힣][가-힣0-9·.]*(동|읍|면|리|가)$")
+    private val riToken = Regex("^[가-힣][가-힣0-9·.]*리$")
     private val sigunguToken = Regex("^[가-힣]+(시|군|구)$")
+    /** 리로 끝나지만 동네 이름이 아닌 말. */
+    private val notPlaces = setOf("사거리", "삼거리", "오거리", "육거리", "네거리", "교차로", "거리")
+    private val sidoShort = setOf("서울", "부산", "대구", "인천", "광주", "대전", "울산", "세종", "경기", "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주")
 
     fun parse(body: String, fromAlert: Boolean): Safe182Page {
         val text = body.trim()
@@ -78,15 +85,24 @@ object Safe182Parser {
         if (result != null && result != "00") {
             throw Safe182Exception(result, "안전Dream 응답 $result: ${root.str("msg") ?: "오류"}")
         }
-        val list = (root["list"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+        val totalCount = root.str("totalCount")?.filter { it.isDigit() }?.toIntOrNull()
+        val array = root["list"] as? JsonArray
+        if (array == null) {
+            // 목록이 없는 응답은 "0건"이 확실할 때만 받아들인다(빈 객체, 총건수만 있는 응답은 실패).
+            if (totalCount == 0) return Safe182Page(0, emptyList(), 0, emptyList(), emptyMap())
+            throw Safe182Exception("NOLIST", "응답에 목록이 없어요")
+        }
+        val list = array.mapNotNull { it as? JsonObject }
+        if (list.size < array.size) throw Safe182Exception("LIST", "목록 형식이 달라요")
         val inline = mutableMapOf<String, String>()
         val records = list.mapNotNull { item -> toRecord(item, fromAlert)?.also { r -> inlinePhoto(item)?.let { inline[r.id] = it } } }
         return Safe182Page(
-            totalCount = root.str("totalCount")?.toIntOrNull(),
+            totalCount = totalCount,
             records = records,
             rawCount = list.size,
             fieldNames = list.firstOrNull()?.keys?.sorted().orEmpty(),
             inlinePhotos = inline,
+            rowKeys = list.map { item -> item.str("msspsnIdntfccd", "msspsnIdntfcCd") ?: ("row-" + stableId(item.toString())) },
         )
     }
 
@@ -143,22 +159,37 @@ object Safe182Parser {
         else -> if (v.all { it.isDigit() }) null else v.replace("정상아동", "아동").replace("치매질환자", "치매 환자")
     }
 
-    /** "서울특별시 마포구 망원동 123-4 앞" → ("서울 마포구 망원동", "망원동 부근", true). 번지 이하는 버린다. */
+    /**
+     * "서울특별시 마포구 망원동 123-4 앞" → ("서울 마포구 망원동", "망원동 부근", true). 번지 이하는 버린다.
+     * 주소는 "시도 시군구 [구] 읍면동 [리] 번지 …" 순서이므로 시군구 바로 다음 낱말만 동네로 본다.
+     * 뒤쪽의 건물 동("101동")이나 "사거리" 같은 말을 동네로 읽지 않는다.
+     */
     fun place(address: String): Triple<String, String, Boolean>? {
         val tokens = address.trim().split(Regex("\\s+")).filter { it.isNotBlank() }.map(::shortRegion)
         if (tokens.isEmpty()) return null
-        val dong = tokens.indexOfLast { dongToken.matches(it) && !it.all { c -> c.isDigit() || c == '-' } }
-        if (dong >= 0) {
-            val area = tokens.subList(0, dong + 1).joinToString(" ")
-            return Triple(area, "${tokens[dong]} 부근", true)
+        val sgStart = tokens.indexOfFirst { sigunguToken.matches(it) }
+        val dongAt: Int
+        if (sgStart >= 0) {
+            var sgEnd = sgStart
+            // "수원시 장안구"처럼 시 뒤에 구가 이어진다.
+            while (sgEnd + 1 < tokens.size && sigunguToken.matches(tokens[sgEnd + 1])) sgEnd++
+            dongAt = sgEnd + 1
+            if (!isDong(tokens.getOrNull(dongAt))) {
+                return Triple(tokens.subList(0, sgEnd + 1).joinToString(" "), "${tokens[sgEnd]} 일대", false)
+            }
+        } else {
+            // 시군구가 없는 곳(세종): 시도 바로 다음 낱말.
+            dongAt = if (tokens.first() in sidoShort) 1 else 0
+            if (!isDong(tokens.getOrNull(dongAt))) return null
         }
-        val sigungu = tokens.indexOfLast { sigunguToken.matches(it) }
-        if (sigungu >= 0) {
-            val area = tokens.subList(0, sigungu + 1).joinToString(" ")
-            return Triple(area, "${tokens[sigungu]} 일대", false)
-        }
-        return null
+        var end = dongAt
+        val dong = tokens[dongAt]
+        // 읍·면 뒤의 리까지 쓴다. 좌표를 못 찾으면 읍·면으로 물러선다.
+        if ((dong.endsWith("읍") || dong.endsWith("면")) && tokens.getOrNull(end + 1)?.let { riToken.matches(it) && it !in notPlaces } == true) end++
+        return Triple(tokens.subList(0, end + 1).joinToString(" "), "${tokens[end]} 부근", true)
     }
+
+    private fun isDong(token: String?): Boolean = token != null && dongToken.matches(token) && token !in notPlaces
 
     fun shortSummary(dress: String, max: Int = 40): String =
         if (dress.length <= max) dress else dress.take(max - 1).trimEnd(',', ' ') + "…"

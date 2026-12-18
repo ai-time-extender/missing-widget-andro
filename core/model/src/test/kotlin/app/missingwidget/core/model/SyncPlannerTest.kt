@@ -83,4 +83,21 @@ class SyncPlannerTest {
         assertTrue(ChangeSignal.fromData(mapOf("v" to "1")).versionOnly)
         assertTrue(ChangeSignal.fromData(mapOf("add" to "not json")).added.isEmpty())
     }
+
+    @Test
+    fun changedAreaFetchesNearbyEvenOnPeriodicAndFcm() {
+        // 외부 검토 3: 동네·반경을 바꾸면 변경분만 받지 않고 새 기준으로 근처를 다시 받는다.
+        assertTrue(SyncPlanner.plan(SyncReason.PERIODIC, null, origins, radius, false, true, originsChanged = true).fetchNearby)
+        assertTrue(SyncPlanner.plan(SyncReason.WIDGET_UPDATE, null, origins, radius, false, true, originsChanged = true).fetchNearby)
+        assertTrue(SyncPlanner.plan(SyncReason.FCM, ChangeSignal(version = 10), origins, radius, false, true, originsChanged = true).fetchNearby)
+        assertFalse(SyncPlanner.plan(SyncReason.PERIODIC, null, origins, radius, false, true, originsChanged = false).fetchNearby)
+    }
+
+    @Test
+    fun expiryCheckNeverUsesNetwork() {
+        val p = plan(SyncReason.EXPIRY_CHECK, ChangeSignal(version = 10, removed = listOf("x")))
+        assertFalse(p.fetchNearby)
+        assertFalse(p.fetchChanges)
+        assertEquals(listOf("x"), p.removeIds)
+    }
 }

@@ -34,6 +34,9 @@ jobs:
         with:
           sparse-checkout: tools/relay
 
+      - name: 중계 스크립트 시험
+        run: python3 -m unittest discover -s tools/relay
+
       - name: 안전Dream에서 받기
         env:
           SAFE182_ESNTL_ID: ${{ secrets.SAFE182_ESNTL_ID }}

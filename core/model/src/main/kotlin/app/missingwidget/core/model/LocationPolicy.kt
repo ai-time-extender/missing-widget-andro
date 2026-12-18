@@ -21,6 +21,15 @@ object LocationPolicy {
     fun movedEnough(previous: LatLng?, current: LatLng): Boolean =
         previous == null || GeoMath.distanceMeters(previous, current) >= MOVE_THRESHOLD_METERS
 
+    /**
+     * 근처 목록을 어떤 기준으로 받았는지 나타내는 값. 저장한 동네의 위치나 반경이 바뀌면 달라진다.
+     * 현재 위치는 1km 이동 감지가 따로 있으므로 좌표를 넣지 않는다(작은 흔들림에 다시 받지 않게).
+     */
+    fun coverageKey(origins: List<Origin>, radiusKm: Int): String =
+        origins.sortedBy { it.key }.joinToString(";") { o ->
+            if (o.key == CURRENT_KEY) o.key else "${o.key}@${o.point.lat},${o.point.lng}"
+        } + "|r=$radiusKm"
+
     fun isFresh(location: StoredLocation?, now: Long): Boolean =
         location != null && now - location.at <= LOCATION_MAX_AGE_MS
 

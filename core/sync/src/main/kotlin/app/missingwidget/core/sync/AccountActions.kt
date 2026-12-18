@@ -1,6 +1,7 @@
 package app.missingwidget.core.sync
 
 import android.content.Context
+import app.missingwidget.core.data.direct.DataSourceInfo
 import app.missingwidget.core.data.settings.SettingsRepository
 import app.missingwidget.core.model.ConsentKind
 import app.missingwidget.core.model.LocationMode
@@ -22,6 +23,7 @@ class AccountActions @Inject constructor(
     private val tracker: LocationTracker,
     private val scheduler: SyncScheduler,
     private val engine: SyncEngine,
+    private val dataSource: DataSourceInfo,
     private val clock: Clock,
 ) {
     /** 위치 동의 후 시작. 두 가지 필수 동의를 함께 기록한다. */
@@ -39,7 +41,7 @@ class AccountActions @Inject constructor(
         }
         ConsentWorker.enqueue(context, installId, UserSettings.TERMS_VERSION, granted = true, at = now, kinds = ConsentKind.entries)
         start()
-        tracker.currentCoarse()?.let { settings.saveLocation(it, clock.millis()) }
+        tracker.currentCoarse()?.let { settings.saveLocation(it) }
         scheduler.requestSync(SyncReason.SETTINGS_CHANGED)
     }
 
@@ -54,6 +56,8 @@ class AccountActions @Inject constructor(
     suspend fun start() {
         val s = settings.current()
         if (!s.onboarded) return
+        // 앱을 열 때마다 인터넷 없이도 기한(24시간)이 지난 사진·잠금화면을 바로 정리한다.
+        scheduler.requestLocalRefresh()
         scheduler.schedulePeriodic()
         Topics.subscribe(context)
         if (s.locationMode == LocationMode.CURRENT && s.consentedAt != null && tracker.hasCoarse()) tracker.start() else tracker.stop()
@@ -61,12 +65,16 @@ class AccountActions @Inject constructor(
 
     suspend fun setLocationMode(mode: LocationMode) {
         settings.update { it.copy(locationMode = mode, lastNearbyPoint = if (mode == LocationMode.SAVED) null else it.lastNearbyPoint) }
-        if (mode == LocationMode.CURRENT) tracker.currentCoarse()?.let { settings.saveLocation(it, clock.millis()) }
+        if (mode == LocationMode.CURRENT) tracker.currentCoarse()?.let { settings.saveLocation(it) }
         start()
         scheduler.requestSync(SyncReason.SETTINGS_CHANGED)
     }
 
-    /** 위치 동의 철회: 위치 요청을 끊고 기기의 위치 값을 지운 뒤 저장한 동네로만 돈다. */
+    /**
+     * 위치 동의 철회: 위치 요청을 끊고 기기의 위치 값을 지운 뒤 저장한 동네로만 돈다.
+     * 진행 중이던 동기화는 clearEverything이 올린 세대 번호 때문에 결과를 쓰지 못하고, 위치 저장은
+     * SettingsRepository가 동의 여부를 확인하고 쓰므로 철회 뒤에 위치가 다시 저장되지 않는다.
+     */
     suspend fun withdrawLocationConsent() {
         val now = clock.millis()
         val installId = settings.installId()
@@ -95,8 +103,8 @@ class AccountActions @Inject constructor(
         Topics.unsubscribe(context)
         engine.clearEverything()
         File(context.noBackupFilesDir, "lockscreen").deleteRecursively()
-        // 안전Dream 직접 받기 캐시(목록, 동네 좌표, 상태)도 지운다.
-        File(context.noBackupFilesDir, "direct").deleteRecursively()
+        // 안전Dream·중계 캐시(목록, 동네 좌표, 상태)를 파일과 메모리에서 모두 지운다.
+        dataSource.clearCache()
         settings.reset()
     }
 }

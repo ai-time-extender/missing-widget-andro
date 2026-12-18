@@ -73,4 +73,11 @@ object Proximity {
         GeoGrade.D -> origin.sigunguCode != null && origin.sigunguCode == area.sigunguCode
         else -> effectiveDistanceMeters(origin.point, area) <= radiusMeters
     }
+
+    /**
+     * 기기에 남은 카드 중 지금 기준점(들)의 반경 안에 드는 것만 남긴다.
+     * 동네·반경을 바꾸거나 멀리 이동한 직후, 새 목록을 받기 전에도 예전 지역 카드가 보이지 않게 한다.
+     */
+    fun nearAny(cards: List<CaseCard>, origins: List<Origin>, radiusMeters: Int): List<CaseCard> =
+        if (origins.isEmpty()) emptyList() else cards.filter { card -> origins.any { isNear(it, card.geo, radiusMeters) } }
 }

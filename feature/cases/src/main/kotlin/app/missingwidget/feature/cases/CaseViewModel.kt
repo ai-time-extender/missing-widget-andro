@@ -8,6 +8,7 @@ import app.missingwidget.core.data.repo.SyncStateRepository
 import app.missingwidget.core.model.CaseCard
 import app.missingwidget.core.model.CaseDetail
 import app.missingwidget.core.model.PhotoSize
+import app.missingwidget.core.model.WidgetDisplayPolicy
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,12 +45,15 @@ class CaseViewModel @Inject constructor(
     private val detail = MutableStateFlow<CaseDetail?>(null)
 
     val state: StateFlow<CaseUiState> = combine(cases.observeCase(id), detail, syncState.state) { card, d, sync ->
+        val now = clock.millis()
+        // 하루 넘게 새 자료를 못 받았으면 이미 찾은 사람일 수 있어 위젯·잠금화면과 같이 사진을 가린다.
+        val hidePhoto = WidgetDisplayPolicy.photosExpired(sync.lastSuccessAt, now)
         CaseUiState(
             loading = false,
             card = card,
             detail = d?.takeIf { card != null },
-            photo = card?.let { cases.photoFile(it.id, PhotoSize.LARGE) },
-            now = clock.millis(),
+            photo = card?.takeIf { !hidePhoto }?.let { cases.photoFile(it.id, PhotoSize.LARGE) },
+            now = now,
             checkedAt = sync.lastSuccessAt,
             isDemo = cases.isDemo,
         )

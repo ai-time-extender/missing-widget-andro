@@ -162,12 +162,30 @@ private fun WidgetContent(model: WidgetModel, index: Int) {
                 body = "하루 넘게 확인하지 못해, 이미 찾았을 수도 있어요.",
                 button = "새로 고침" to deepLink(context, "home"),
             )
-            is WidgetDisplay.Empty -> Message(
-                title = "근처에서 찾고 있는 사람이 없어요",
-                body = listOfNotNull(display.areaLabel, display.checkedAt?.let { "${time(it)} 확인" }).joinToString(" · ")
-                    .ifEmpty { "확인 중이에요" },
+            is WidgetDisplay.Checking -> Message(
+                title = "근처 신고를 확인하고 있어요",
+                body = display.areaLabel ?: "잠시만 기다려 주세요",
                 button = null,
             )
+            is WidgetDisplay.Unavailable -> Message(
+                title = "최신 실종 신고를 확인할 수 없어요",
+                body = listOfNotNull(display.checkedAt?.let { "마지막 확인 ${time(it)}" }, "인터넷 연결을 확인해 주세요").joinToString(" · "),
+                button = "새로 고침" to deepLink(context, "home"),
+            )
+            is WidgetDisplay.Empty -> if (display.partial) {
+                Message(
+                    title = "일부 신고만 확인했어요",
+                    body = listOfNotNull("확인된 신고 중엔 근처가 없어요", display.checkedAt?.let { "${time(it)} 확인" }).joinToString(" · "),
+                    button = "자세히" to deepLink(context, "home"),
+                )
+            } else {
+                Message(
+                    title = "근처에서 찾고 있는 사람이 없어요",
+                    body = listOfNotNull(display.areaLabel, display.checkedAt?.let { "${time(it)} 확인" }).joinToString(" · ")
+                        .ifEmpty { "경찰청 자료 기준" },
+                    button = null,
+                )
+            }
             is WidgetDisplay.Cards -> {
                 val position = index.mod(display.cards.size)
                 val card = display.cards[position]

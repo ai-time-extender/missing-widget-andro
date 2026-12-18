@@ -1,5 +1,6 @@
 package app.missingwidget.core.data.repo
 
+import app.missingwidget.core.data.api.ApiException
 import app.missingwidget.core.data.api.MissingApi
 import app.missingwidget.core.data.db.AppDatabase
 import app.missingwidget.core.data.db.toCard
@@ -44,9 +45,13 @@ class CaseRepository @Inject constructor(
         ids.forEach { photos.delete(it) }
     }
 
-    /** 근접 응답으로 기준점 하나의 목록을 맞춘다. 응답에 없는 건은 어느 기준점에도 남지 않으면 지운다. */
+    /**
+     * 근접 응답으로 기준점 하나의 목록을 맞춘다. 응답에 없는 건은 어느 기준점에도 남지 않으면 지운다.
+     * 사진 토큰이 바뀌었거나 없어진 건은 네트워크를 쓰기 전에 예전 사진부터 지운다.
+     */
     suspend fun replaceOrigin(origin: String, cards: List<CaseCard>) {
         dao.replaceOrigin(origin, cards.map { it.toEntity() })
+        cards.forEach { photos.matchToken(it.id, it.photoToken) }
         remove(dao.orphanIds())
     }
 
@@ -56,14 +61,34 @@ class CaseRepository @Inject constructor(
         remove(dao.orphanIds())
     }
 
-    suspend fun ensurePhoto(card: CaseCard, size: PhotoSize) {
+    /**
+     * 카드의 사진을 받아 둔다. 토큰이 바뀌면 예전 사진을 모두 지우고 새로 받으며, 새 사진을 못 받아도
+     * 예전 사진으로 돌아가지 않는다. 같은 토큰이라도 12시간이 지나면 다시 받아 정정을 반영하고,
+     * 제공처가 사진이 없다고 답하면(404 등) 지운다.
+     */
+    suspend fun ensurePhoto(card: CaseCard, size: PhotoSize, now: Long = System.currentTimeMillis()) {
+        photos.matchToken(card.id, card.photoToken)
         val token = card.photoToken ?: return
-        if (photos.existing(card.id, size) != null) return
-        photos.write(card.id, size, api.photo(token, size))
+        val existing = photos.existing(card.id, size)
+        if (existing != null && now - existing.lastModified() < PHOTO_RECHECK_MS) return
+        val bytes = try {
+            api.photo(token, size)
+        } catch (e: ApiException) {
+            if (e.code in GONE_CODES) photos.delete(card.id)
+            throw e
+        }
+        photos.write(card.id, size, bytes)
     }
 
     suspend fun clearAll() {
         dao.clear()
         photos.deleteAll()
+    }
+
+    private companion object {
+        const val PHOTO_RECHECK_MS = 12 * 60 * 60 * 1000L
+
+        /** 사진이 없어졌거나 사진이 아닌 응답. */
+        val GONE_CODES = setOf(404, 410, 415, 422)
     }
 }

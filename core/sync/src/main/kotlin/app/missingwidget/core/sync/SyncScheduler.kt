@@ -56,15 +56,37 @@ class SyncScheduler @Inject constructor(@ApplicationContext private val context:
         work.enqueueUniqueWork(UNIQUE_EXPIRY, ExistingWorkPolicy.REPLACE, request)
     }
 
+    /**
+     * 네트워크 없이 기기 안 정보로만 위젯·잠금화면을 다시 그린다. 인터넷이 끊겨 동기화가 돌지 않아도
+     * 마지막 성공 24시간 뒤에는 사진을 가리고 잠금화면을 되돌리도록, 그 시각에 맞춰 예약한다.
+     */
+    fun scheduleExpiryCheck(delayMs: Long) = enqueueLocal(UNIQUE_PHOTO_EXPIRY, delayMs)
+
+    /** 부팅·앱 시작 직후: 네트워크를 기다리지 않고 기기 안 정보로 바로 한 번 점검한다. */
+    fun requestLocalRefresh() = enqueueLocal(UNIQUE_LOCAL, 0)
+
+    private fun enqueueLocal(name: String, delayMs: Long) {
+        val request = OneTimeWorkRequestBuilder<SyncWorker>()
+            .setInputData(workDataOf(SyncWorker.KEY_REASON to SyncReason.EXPIRY_CHECK.name))
+            .setInitialDelay(delayMs.coerceAtLeast(0), TimeUnit.MILLISECONDS)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .build()
+        work.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, request)
+    }
+
     fun cancelAll() {
         work.cancelUniqueWork(UNIQUE_SYNC)
         work.cancelUniqueWork(UNIQUE_PERIODIC)
         work.cancelUniqueWork(UNIQUE_EXPIRY)
+        work.cancelUniqueWork(UNIQUE_PHOTO_EXPIRY)
+        work.cancelUniqueWork(UNIQUE_LOCAL)
     }
 
     private companion object {
         const val UNIQUE_SYNC = "sync"
         const val UNIQUE_PERIODIC = "sync-periodic"
         const val UNIQUE_EXPIRY = "searching-expiry"
+        const val UNIQUE_PHOTO_EXPIRY = "photo-expiry"
+        const val UNIQUE_LOCAL = "local-refresh"
     }
 }

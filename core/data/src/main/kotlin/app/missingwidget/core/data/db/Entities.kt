@@ -45,7 +45,7 @@ data class CaseEntity(
 )
 data class CaseOriginRef(val caseId: String, val origin: String, val rank: Int)
 
-/** 마지막 버전과 마지막 성공 시각. 오래된 데이터 판단에 쓴다. 한 줄만 둔다. */
+/** 마지막 버전과 마지막 성공·실패 시각. 오래된 데이터 판단에 쓴다. 한 줄만 둔다. */
 @Entity(tableName = "sync_state")
 data class SyncStateEntity(
     @PrimaryKey val id: Int = 0,
@@ -53,6 +53,12 @@ data class SyncStateEntity(
     val lastSuccessAt: Long? = null,
     val lastNearbyAt: Long? = null,
     val currentAreaLabel: String? = null,
+    /** 마지막으로 실패한 시각. lastSuccessAt보다 나중이면 "확인할 수 없음"으로 보인다. */
+    val lastFailureAt: Long? = null,
+    /** 마지막으로 받은 근처 목록이 원천 자료 일부만 확인한 것인지. */
+    @ColumnInfo(defaultValue = "0") val partial: Boolean = false,
+    /** 마지막으로 근처를 받은 기준(LocationPolicy.coverageKey). 지금 설정과 다르면 다시 받는다. */
+    val coverageKey: String? = null,
 )
 
 /** 현재 잠금화면 카드의 건, 오늘 교체 횟수. 한 줄만 둔다. */
@@ -63,6 +69,8 @@ data class WallpaperStateEntity(
     val changesToday: Int = 0,
     val dayKey: String = "",
     val lastChangedAt: Long? = null,
+    /** 그린 카드 내용의 지문. 정정되면 다시 그린다. */
+    val renderedSignature: String? = null,
 )
 
 fun CaseEntity.toCard() = CaseCard(
@@ -107,6 +115,6 @@ fun CaseCard.toEntity() = CaseEntity(
     photoToken = photoToken,
 )
 
-fun WallpaperStateEntity.toModel() = WallpaperState(currentCaseId, changesToday, dayKey, lastChangedAt)
+fun WallpaperStateEntity.toModel() = WallpaperState(currentCaseId, changesToday, dayKey, lastChangedAt, renderedSignature)
 
-fun WallpaperState.toEntity() = WallpaperStateEntity(0, currentCaseId, changesToday, dayKey, lastChangedAt)
+fun WallpaperState.toEntity() = WallpaperStateEntity(0, currentCaseId, changesToday, dayKey, lastChangedAt, renderedSignature)

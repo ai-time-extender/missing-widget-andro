@@ -115,4 +115,31 @@ class Safe182ParserTest {
         val long = "가".repeat(60)
         assertEquals(40, Safe182Parser.shortSummary(long).length)
     }
+
+    @Test
+    fun buildingDongAndCrossroadsAreNotNeighbourhoods() {
+        // 외부 검토: "101동", "사거리"를 동네로 읽던 문제.
+        assertEquals(
+            Triple("서울 마포구 망원동", "망원동 부근", true),
+            Safe182Parser.place("서울특별시 마포구 망원동 123-4 가상아파트 101동"),
+        )
+        assertEquals(Triple("서울 마포구", "마포구 일대", false), Safe182Parser.place("서울특별시 마포구 월드컵로 사거리"))
+        assertEquals(Triple("서울 마포구", "마포구 일대", false), Safe182Parser.place("서울특별시 마포구 101동"))
+    }
+
+    @Test
+    fun cityWithDistrictAndVillage() {
+        assertEquals(Triple("경기 수원시 장안구 정자동", "정자동 부근", true), Safe182Parser.place("경기도 수원시 장안구 정자동 1"))
+        assertEquals(Triple("경북 청송군 진보면 진안리", "진안리 부근", true), Safe182Parser.place("경상북도 청송군 진보면 진안리 12"))
+        assertEquals(Triple("세종 조치원읍", "조치원읍 부근", true), Safe182Parser.place("세종특별자치시 조치원읍 2"))
+    }
+
+    @Test
+    fun responsesWithoutListAreErrorsUnlessZero() {
+        // 외부 검토 R01·R02·R03: 빈 객체, 총건수만 있고 목록 없음, 숫자 배열을 0건 성공으로 보지 않는다.
+        assertEquals("NOLIST", assertFailsWith<Safe182Exception> { Safe182Parser.parse("{}", fromAlert = false) }.code)
+        assertEquals("NOLIST", assertFailsWith<Safe182Exception> { Safe182Parser.parse("""{"result":"00","totalCount":25}""", false) }.code)
+        assertEquals("LIST", assertFailsWith<Safe182Exception> { Safe182Parser.parse("""{"result":"00","totalCount":3,"list":[1,2,3]}""", false) }.code)
+        assertTrue(Safe182Parser.parse("""{"result":"00","totalCount":0}""", false).records.isEmpty())
+    }
 }

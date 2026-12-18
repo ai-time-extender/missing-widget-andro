@@ -9,6 +9,7 @@ import app.missingwidget.core.model.CaseCard
 import app.missingwidget.core.model.CasePriority
 import app.missingwidget.core.model.LocationPolicy
 import app.missingwidget.core.model.PhotoSize
+import app.missingwidget.core.model.Proximity
 import app.missingwidget.core.model.WidgetDisplay
 import app.missingwidget.core.model.WidgetDisplayPolicy
 import java.io.File
@@ -36,12 +37,15 @@ class WidgetModelLoader @Inject constructor(
     suspend fun load(): WidgetModel {
         val now = clock.millis()
         val s = settings.current()
-        val origins = LocationPolicy.resolve(s, now).primary
+        val resolved = LocationPolicy.resolve(s, now)
+        val origins = resolved.primary
         val state = syncState.get()
+        // 동네·반경을 바꾸거나 멀리 이동한 직후에도 예전 지역 카드가 보이지 않게, 지금 기준점 반경 안의 카드만 쓴다.
         val cards = if (origins.isEmpty()) {
             emptyList()
         } else {
-            CasePriority.sort(cases.forOrigins(origins.map { it.key }), origins, now, LocalDate.now(clock))
+            val near = Proximity.nearAny(cases.forOrigins(origins.map { it.key }), origins, s.radiusKm * 1000)
+            CasePriority.sort(near, origins, now, LocalDate.now(clock))
         }
         val areaLabel = cards.firstOrNull()?.geo?.areaLabel ?: state.currentAreaLabel ?: origins.firstOrNull()?.label
         val display = WidgetDisplayPolicy.decide(
@@ -50,6 +54,9 @@ class WidgetModelLoader @Inject constructor(
             lastSuccessAt = state.lastSuccessAt,
             now = now,
             areaLabel = areaLabel,
+            lastFailureAt = state.lastFailureAt,
+            coversSettings = state.coverageKey == LocationPolicy.coverageKey(resolved.all, s.radiusKm),
+            partial = state.partial,
         )
         val shown = (display as? WidgetDisplay.Cards)?.cards.orEmpty()
         return WidgetModel(
