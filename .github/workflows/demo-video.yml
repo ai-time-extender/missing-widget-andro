@@ -11,7 +11,7 @@ on:
       wait_minutes:
         description: "위치를 옮긴 뒤 위젯이 바뀌기를 기다릴 최대 시간(분)"
         required: false
-        default: "40"
+        default: "25"
         type: string
   push:
     branches: ["claude/**"]
@@ -71,7 +71,7 @@ jobs:
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          WAIT_MINUTES: ${{ inputs.wait_minutes || '40' }}
+          WAIT_MINUTES: ${{ inputs.wait_minutes || '25' }}
         with:
           api-level: 35
           target: google_apis
@@ -94,9 +94,9 @@ jobs:
           # 전체: 권한 → 백그라운드 갱신 → 앱 안 정보 → 집·직장 동네
           python3 tools/demo-video/compose.py --dir video --font "$font" --out video/location-demo-full.mp4
           # Play 위치 권한 선언용: 앱 안 장면은 빼고 1.6배속
-          python3 tools/demo-video/compose.py --dir video --font "$font" --out video/location-demo-play.mp4 --skip 05 06 --speed 1.6 --intro-seconds 4
-          # 확인용: 3초마다 한 장씩 모은 미리보기
-          ffmpeg -loglevel error -y -i video/location-demo-full.mp4 -vf "fps=1/3,scale=180:-1,tile=10x7" -frames:v 1 video/contact-sheet.png
+          python3 tools/demo-video/compose.py --dir video --font "$font" --out video/location-demo-play.mp4 --skip 05 06 07 --speed 1.6 --intro-seconds 4
+          # 확인용: 4초마다 한 장씩 모은 미리보기
+          ffmpeg -loglevel error -y -i video/location-demo-full.mp4 -vf "fps=1/4,scale=180:-1,tile=10x7" -frames:v 1 video/contact-sheet.png
 
       - name: 결과 올리기 (Actions)
         if: always()

@@ -8,8 +8,9 @@
   3. '항상 허용'(백그라운드 위치) 요청과 설정 화면
   4. 홈 화면에 위젯 추가, 잠금화면 카드 켜기 (처음 위치는 예시 인물들과 먼 강남역이라 '없어요')
   5. 앱을 닫은 채 위치를 망원동으로 옮김 → 위젯과 잠금화면이 그 동네 실종자로 바뀜
-  6. 위젯을 눌러 앱 안의 실종자 정보, 182 안내, 근처 목록
-  7. 설정에서 집·직장 동네 정하기
+  6. 위젯에서 '다음'으로 여러 명 넘기기, 위젯 크기(4×2·4×4·2×2)별 모양
+  7. 위젯을 눌러 앱 안의 실종자 정보, 182 안내와 전화 앱 연결, 근처 목록 넘기기
+  8. 설정에서 집·직장 동네 정하기
 
     python3 record.py --apk app-debug.apk --keeper gps-keeper.apk --out video
 
@@ -23,9 +24,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "screenshots"))
@@ -168,7 +171,14 @@ def lock_and_wake() -> None:
 
 
 def unlock() -> None:
+    """잠금화면을 걷고 홈 화면으로. dismiss-keyguard가 안 먹을 때를 대비해 위로 밀고, 서랍이 열렸으면 홈으로 닫는다."""
+    w, h = c.size()
+    c.sh("input keyevent KEYCODE_WAKEUP")
     c.sh("wm dismiss-keyguard")
+    time.sleep(1.5)
+    c.sh(f"input swipe {w // 2} {int(h * 0.85)} {w // 2} {int(h * 0.25)} 300")
+    time.sleep(1.5)
+    c.sh("input keyevent KEYCODE_HOME")
     time.sleep(2)
 
 
@@ -188,32 +198,99 @@ def back_to_nearby() -> None:
     c.wait_for(("찾고 있어요",), 20, exact=True)
 
 
+def widget_bounds() -> tuple[int, int, int, int] | None:
+    """홈 화면에서 위젯 글자·그림이 차지한 영역 (앱 패키지 이름을 단 노드를 모두 합친 것)."""
+    try:
+        root = ET.fromstring(c.dev().dump_hierarchy())
+    except Exception:  # noqa: BLE001
+        return None
+    boxes = []
+    for n in root.iter("node"):
+        if n.get("package") == c.PKG:
+            b = [int(v) for v in re.findall(r"-?\d+", n.get("bounds", ""))]
+            if len(b) == 4 and b[2] > b[0] and b[3] > b[1]:
+                boxes.append(b)
+    if not boxes:
+        return None
+    return min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)
+
+
+def resize_widget(cols: int, rows: int, cell_w: float, cell_h: float) -> bool:
+    """위젯을 길게 눌러 크기 조절 틀을 띄우고, 아래·오른쪽 손잡이를 끌어 칸 수만큼 늘리거나 줄인다."""
+    before = widget_bounds()
+    if not before:
+        return False
+    x1, y1, x2, y2 = before
+    cx, cy = (x1 + x2) // 2, (y1 + y2) // 2
+    d = c.dev()
+    d.long_click(cx, cy, 1.2)
+    time.sleep(2)
+    if rows:
+        d.drag(cx, y2 - 12, cx, int(y2 - 12 + rows * cell_h), 0.8)
+        time.sleep(1.5)
+    if cols:
+        d.drag(x2 - 12, cy, int(x2 - 12 + cols * cell_w), cy, 0.8)
+        time.sleep(1.5)
+    c.sh("input keyevent KEYCODE_HOME")  # 크기 조절 틀 닫기
+    time.sleep(4)
+    after = widget_bounds()
+    c.log(f"위젯 크기 바꾸기 {cols:+d}열 {rows:+d}행: {before} → {after}")
+    return after is not None and after != before
+
+
 def in_app(r: Recorder) -> None:
-    """앱 안에서 실종자 정보가 어떻게 보이는지, 집·직장 동네를 어떻게 정하는지."""
+    """위젯 넘기기·크기별 모양, 앱 안의 실종자 정보와 182 연결, 집·직장 동네 정하기."""
     w, h = c.size()
-    # ---- 5조각: 위젯 → 상세 → 182 안내 → 근처 목록 ----
-    r.start("05-in-app")
+
+    # ---- 5조각: 위젯에서 여러 명 넘기기, 크기별 모양 ----
+    r.start("05-widget")
+    r.caption("근처에 여러 명이면 '다음'으로 넘겨 봄\nTap 'Next' to see the other nearby cases")
+    time.sleep(2)
+    for _ in range(3):
+        c.tap_text(("다음",), 10, exact=True)
+        time.sleep(3)
+    base = widget_bounds()
+    cell_w = w / 4
+    cell_h = ((base[3] - base[1]) / 2 + 40) if base else h / 7
+    r.caption("위젯 크기 4×4: 사진을 크게, 정보를 더 자세히\n4×4 widget: larger photo and more detail")
+    if not resize_widget(0, 2, cell_w, cell_h):
+        c.log("::warning::4×4로 바꾸지 못함")
+    time.sleep(4)
+    r.caption("위젯 크기 2×2: 이름과 나이만 짧게\n2×2 widget: name and age only")
+    if not resize_widget(-2, -2, cell_w, cell_h):
+        c.log("::warning::2×2로 바꾸지 못함")
+    time.sleep(4)
+    r.stop()
+
+    # ---- 6조각: 앱 안의 실종자 정보, 182 연결, 근처 목록 넘기기 ----
+    r.start("06-in-app")
     r.caption("위젯을 누르면 앱에서 자세한 정보를 봄\nTap the widget to see the case in the app")
     time.sleep(2)
-    c.tap_text(("김하늘",), 20)
+    c.tap_text(c.DEMO_NAMES, 20)
     c.wait_for(("봤어요 · 182에 알리기",), 30)
     time.sleep(4)
     r.caption("인상착의·옷차림·마지막으로 본 곳\nDescription, clothing and last-seen place")
     c.sh(f"input swipe {w // 2} {int(h * 0.75)} {w // 2} {int(h * 0.35)} 800")
     time.sleep(5)
-    r.caption("봤다면 182 신고 안내로 바로 연결\n'I saw them' leads to the 182 police hotline")
+    r.caption("봤다면 '182에 알리기': 신고할 때 말할 내용을 정리해 줌\n'I saw them' shows what to tell the 182 police hotline")
     c.tap_text(("봤어요 · 182에 알리기",), 10)
     c.wait_for(("182에 이렇게",), 20)
-    time.sleep(5)
+    time.sleep(6)
+    r.caption("'182 전화 열기': 전화 앱에 182만 입력됨, 통화는 사용자가 직접\n'Open 182 call': dialer opens with 182, user places the call")
+    c.tap_text(("182 전화 열기",), 10)
+    time.sleep(6)
+    c.dev().press("back")
+    time.sleep(2)
     back_to_nearby()
-    r.caption("앱 첫 화면: 내 근처 실종자 카드\nIn-app list of nearby cases")
-    time.sleep(4)
-    c.sh(f"input swipe {int(w * 0.85)} {int(h * 0.55)} {int(w * 0.12)} {int(h * 0.55)} 250")
-    time.sleep(4)
+    r.caption("앱에서도 옆으로 넘겨 근처 실종자를 차례로 봄\nSwipe to see each nearby case in the app")
+    time.sleep(3)
+    for _ in range(2):
+        c.sh(f"input swipe {int(w * 0.85)} {int(h * 0.55)} {int(w * 0.12)} {int(h * 0.55)} 250")
+        time.sleep(3)
     r.stop()
 
-    # ---- 6조각: 설정에서 집·직장 동네 ----
-    r.start("06-places")
+    # ---- 7조각: 설정에서 집·직장 동네 ----
+    r.start("07-places")
     c.tap_text(("설정",), 20, exact=True)
     c.wait_for(("저장한 동네",), 20)
     r.caption("위치를 쓰지 않는 '저장한 동네만' 보기도 고를 수 있음\nUsers can choose saved places only (no location)")
@@ -318,7 +395,8 @@ def run(out: Path, wait_minutes: int) -> int:
                 break
             if time.time() - last_note > 300:
                 last_note = time.time()
-                c.log(f"기다리는 중: 이동 뒤 {round((time.time() - moved_at) / 60, 1)}분")
+                c.log(f"기다리는 중: 이동 뒤 {round((time.time() - moved_at) / 60, 1)}분, 화면: {c.screen_texts()[:300]}")
+                c.sh("input keyevent KEYCODE_WAKEUP")
             time.sleep(10)
         if not changed:
             diagnose("위젯이 바뀌지 않음")
