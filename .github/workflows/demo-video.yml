@@ -1,0 +1,136 @@
+name: Location demo video
+
+# Google Play '백그라운드 위치 권한' 선언에 붙일 시연 영상을 에뮬레이터에서 녹화한다.
+# - 예시 데이터 빌드(가상의 인물, 사진 없음)로 찍는다. 실제 실종자 정보는 영상에 나오지 않는다.
+# - 녹화 도구: tools/demo-video (record.py가 화면을 누르며 녹화, compose.py가 자막을 입혀 한 편으로 잇는다).
+# - 결과(mp4, 자막 시각, 녹화 기록)는 Actions 결과물과 screenshots 브랜치 demo-video/ 아래에 둔다.
+
+on:
+  workflow_dispatch:
+    inputs:
+      wait_minutes:
+        description: "위치를 옮긴 뒤 위젯이 바뀌기를 기다릴 최대 시간(분)"
+        required: false
+        default: "40"
+        type: string
+  push:
+    branches: ["claude/**"]
+    paths:
+      - "tools/demo-video/**"
+      - ".github/workflows/demo-video.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    permissions:
+      contents: write
+    concurrency:
+      group: demo-video-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: 전국 동네 목록 만들기
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/dongs/build_dongs.py --version ver20261001 --out feature/settings/src/main/assets/dongs.json
+
+      # 중계 주소와 키를 주지 않으면 앱은 예시 데이터(가상 인물, 사진 없음)로 돈다.
+      - name: 예시 데이터 APK와 GPS 보조 앱 빌드
+        run: |
+          unset MISSING_RELAY_URL SAFE182_ESNTL_ID SAFE182_AUTH_KEY KAKAO_REST_KEY
+          ./gradlew assembleDebug --stacktrace
+          ./gradlew -p tools/demo-video/gps-keeper assembleDebug --stacktrace
+          ls -l app/build/outputs/apk/debug/ tools/demo-video/gps-keeper/build/outputs/apk/debug/
+          # 빌드 데몬이 메모리를 잡고 있으면 에뮬레이터가 중간에 죽는다.
+          ./gradlew --stop
+          pkill -f KotlinCompileDaemon || true
+
+      - name: KVM 켜기
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: 화면 조작 도구 설치
+        run: python3 -m pip install --user "uiautomator2==3.14.0"
+
+      - name: 녹화
+        id: record
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          WAIT_MINUTES: ${{ inputs.wait_minutes || '40' }}
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -timezone Asia/Seoul
+          script: mkdir -p video && python3 -u tools/demo-video/record.py --apk app/build/outputs/apk/debug/app-debug.apk --keeper tools/demo-video/gps-keeper/build/outputs/apk/debug/gps-keeper-debug.apk --out video --wait-minutes "$WAIT_MINUTES" > video/record.log 2>&1; s=$?; cat video/record.log; exit $s
+
+      - name: 자막 입혀 잇기
+        id: compose
+        if: always()
+        continue-on-error: true
+        run: |
+          ls -l video || exit 1
+          test -f video/timeline.json || exit 1
+          command -v ffmpeg >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
+          curl -sSfL -o "$RUNNER_TEMP/NotoSansKR.ttf" "https://raw.githubusercontent.com/google/fonts/main/ofl/notosanskr/NotoSansKR%5Bwght%5D.ttf"
+          python3 tools/demo-video/compose.py --dir video --font "$RUNNER_TEMP/NotoSansKR.ttf" --out video/location-demo.mp4
+          # 확인용: 3초마다 한 장씩 모은 미리보기
+          ffmpeg -loglevel error -y -i video/location-demo.mp4 -vf "fps=1/3,scale=180:-1,tile=10x4" -frames:v 1 video/contact-sheet.png
+          ffprobe -v error -show_entries format=duration -of csv=p=0 video/location-demo.mp4
+
+      - name: 결과 올리기 (Actions)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: location-demo-video
+          path: |
+            video/location-demo.mp4
+            video/contact-sheet.png
+            video/timeline.json
+            video/record.log
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: screenshots 브랜치에 올리기
+        if: always()
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          test -d video || exit 0
+          folder="demo-video/${GITHUB_SHA::7}-${GITHUB_RUN_ATTEMPT}"
+          remote="https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git clone -q --depth 1 --branch screenshots "$remote" store
+          rm -rf "store/$folder" && mkdir -p "store/$folder"
+          for f in location-demo.mp4 contact-sheet.png timeline.json record.log; do
+            [ -f "video/$f" ] && cp "video/$f" "store/$folder/"
+          done
+          cd store
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "시연 영상: $folder" || echo "바뀐 것 없음"
+          git push -q "$remote" HEAD:screenshots
+          echo "올린 곳: screenshots 브랜치 $folder"
+
+      - name: 결과 판정
+        if: steps.record.outcome != 'success' || steps.compose.outcome != 'success'
+        run: |
+          echo "::error::녹화(${{ steps.record.outcome }}) 또는 편집(${{ steps.compose.outcome }})이 실패했습니다. record.log를 보세요."
+          exit 1
