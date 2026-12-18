@@ -152,6 +152,13 @@ fun SettingsScreen(
                 }
                 Switch(checked = s.lockscreenEnabled, onCheckedChange = viewModel::setLockscreen)
             }
+            // 잠금화면 시계는 시스템이 그린다. 가운데 큰 시계를 쓰는 폰(픽셀 등)은 사진을 가릴 수 있다.
+            Text(
+                "시계가 사진을 가리면 폰 설정에서 잠금화면 시계를 '작게'로 바꿔 주세요. " +
+                    "(픽셀: 배경화면 및 스타일 → 잠금 화면 → 시계 크기)",
+                style = MaterialTheme.typography.labelSmall,
+                color = MwColors.Subtle,
+            )
             HorizontalDivider(color = MwColors.Line)
             Text("끌 때 되돌릴 배경", style = MaterialTheme.typography.bodySmall, color = MwColors.Subtle)
             RestoreOption("홈 화면 배경과 같게", s.restoreMode == RestoreMode.MATCH_HOME) { viewModel.setRestoreMode(RestoreMode.MATCH_HOME) }

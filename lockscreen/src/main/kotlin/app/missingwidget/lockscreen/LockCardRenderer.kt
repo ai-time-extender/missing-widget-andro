@@ -20,8 +20,13 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * 잠금화면 카드 그림. 시안 "잠금화면 카드"(390×844 기준)를 화면 크기에 맞춰 늘린다.
- * 위 35%는 시계 자리로 비우고, 45%에 카드, 5%에 안내 한 줄, 아래 15%는 바로가기 자리로 비운다.
+ * 잠금화면 카드 그림. 사진을 되도록 크게 보여 준다.
+ *
+ * 보이는 화면 기준으로 위 24%는 시계·날짜 자리로 비우고, 아래 15%는 잠금 아이콘·바로가기 자리로 비운다.
+ * 잠금화면이 배경을 1.1배쯤 확대해 보여 주므로 그 비율만큼 줄여 그린다.
+ * 그 사이에 글(이름·옷차림·장소·182 안내) 높이를 먼저 재서 남는 높이를 모두 사진(세로 3:4)에 쓴다.
+ * 잠금화면 시계는 시스템이 그려 앱이 옮길 수 없다. 픽셀처럼 가운데에 큰 시계를 두는 폰은 시계를 '작게'로
+ * 바꾸면 사진이 가리지 않는다(설정 화면에서 안내한다).
  */
 class LockCardRenderer {
 
@@ -37,41 +42,46 @@ class LockCardRenderer {
         val canvas = Canvas(bitmap)
         val u = widthPx / DESIGN_WIDTH
         canvas.drawColor(BACKGROUND)
+        // 잠금화면은 배경을 가운데 기준으로 조금 확대해 보여 준다(AOSP config_wallpaperMaxScale 1.10).
+        // 아래 자리는 모두 '보이는 화면' 기준이라, 그만큼 줄여 그려야 시계·잠금 아이콘과 겹치지 않는다.
+        canvas.scale(1f / WALLPAPER_ZOOM, 1f / WALLPAPER_ZOOM, widthPx / 2f, heightPx / 2f)
 
-        val cardTop = heightPx * 0.35f
-        val cardHeight = heightPx * 0.45f
-        val guideTop = cardTop + cardHeight
-        val guideHeight = heightPx * 0.05f
+        val top = heightPx * TOP
+        val bottom = heightPx * BOTTOM
+        val side = 24f * u
+        val textWidth = (widthPx - 2 * side).toInt().coerceAtLeast(1)
+        val gap = 6f * u
 
-        // 사진: 앱·위젯과 같은 세로 3:4 칸(높이 232), 모서리 18. 사진은 자르지 않는다.
-        val photoH = 232f * u
+        // 글을 먼저 잰다. 옷차림이 없거나 "불상"이면 줄째 숨긴다.
+        val blocks = buildList {
+            add(layout(card.headline, paint(22f * u, Color.WHITE, bold = true), textWidth, maxLines = 1))
+            card.knownDress?.let { add(layout(it, paint(15f * u, BODY), textWidth, maxLines = 2)) }
+            add(layout("${card.geo.areaLabel} · ${dateLabel(card.occurredOn)} 실종", paint(13f * u, MUTED), textWidth, maxLines = 1))
+            add(
+                layout(
+                    "보셨다면 182 · 자료 출처: 경찰청 · ${GUIDE_TIME.format(Instant.ofEpochMilli(checkedAt).atZone(zone))} 기준",
+                    paint(12f * u, MUTED), textWidth, maxLines = 1,
+                ),
+            )
+        }
+        val textHeight = blocks.sumOf { it.height.toDouble() }.toFloat() + gap * (blocks.size - 1)
+
+        // 사진: 앱·위젯과 같은 세로 3:4 칸. 남는 높이와 화면 너비 안에서 가장 크게. 사진은 자르지 않는다.
+        val photoGap = 16f * u
+        val photoH = minOf(bottom - top - textHeight - photoGap, (widthPx - 2 * side) / PhotoFrame.ASPECT).coerceAtLeast(0f)
         val photoW = photoH * PhotoFrame.ASPECT
         val photoLeft = (widthPx - photoW) / 2f
-        val photoRect = RectF(photoLeft, cardTop, photoLeft + photoW, cardTop + photoH)
+        val photoRect = RectF(photoLeft, top, photoLeft + photoW, top + photoH)
         drawPhoto(canvas, photoRect, 18f * u, photo)
 
-        var y = photoRect.bottom + 16f * u
-        val textWidth = (widthPx - 64f * u).toInt().coerceAtLeast(1)
-        y = drawCentered(canvas, card.headline, y, textWidth, widthPx, paint(20f * u, Color.WHITE, bold = true), maxLines = 1)
-        // 옷차림이 없거나 "불상"이면 줄째 숨긴다.
-        card.knownDress?.let { dress ->
-            y += 6f * u
-            y = drawCentered(canvas, dress, y, textWidth, widthPx, paint(15f * u, BODY), maxLines = 2)
+        var y = photoRect.bottom + photoGap
+        blocks.forEach { block ->
+            canvas.save()
+            canvas.translate(side, y)
+            block.draw(canvas)
+            canvas.restore()
+            y += block.height + gap
         }
-        y += 6f * u
-        drawCentered(
-            canvas,
-            "${card.geo.areaLabel} · ${dateLabel(card.occurredOn)} 실종",
-            y, textWidth, widthPx, paint(13f * u, MUTED), maxLines = 1,
-        )
-
-        val guide = "보셨다면 182 · 자료 출처: 경찰청 · ${GUIDE_TIME.format(Instant.ofEpochMilli(checkedAt).atZone(zone))} 기준"
-        val guidePaint = paint(12f * u, MUTED)
-        val guideLayout = layout(guide, guidePaint, textWidth, maxLines = 1)
-        canvas.save()
-        canvas.translate((widthPx - textWidth) / 2f, guideTop + (guideHeight - guideLayout.height) / 2f)
-        guideLayout.draw(canvas)
-        canvas.restore()
         return bitmap
     }
 
@@ -117,23 +127,6 @@ class LockCardRenderer {
         canvas.drawPath(body, fill)
     }
 
-    private fun drawCentered(
-        canvas: Canvas,
-        text: String,
-        top: Float,
-        textWidth: Int,
-        widthPx: Int,
-        paint: TextPaint,
-        maxLines: Int,
-    ): Float {
-        val layout = layout(text, paint, textWidth, maxLines)
-        canvas.save()
-        canvas.translate((widthPx - textWidth) / 2f, top)
-        layout.draw(canvas)
-        canvas.restore()
-        return top + layout.height
-    }
-
     private fun layout(text: String, paint: TextPaint, width: Int, maxLines: Int): StaticLayout =
         StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
@@ -153,6 +146,13 @@ class LockCardRenderer {
 
     private companion object {
         const val DESIGN_WIDTH = 390f
+
+        /** 위는 시계·날짜, 아래는 잠금 아이콘·바로가기 자리. */
+        const val TOP = 0.24f
+        const val BOTTOM = 0.85f
+
+        /** 시스템이 배경을 쉬는 화면에서 확대해 보여 주는 비율. */
+        const val WALLPAPER_ZOOM = 1.10f
         val BACKGROUND = Color.rgb(0x17, 0x19, 0x1C)
         val PHOTO_BG = Color.rgb(0x2E, 0x32, 0x38)
         val SILHOUETTE = Color.rgb(0x4D, 0x53, 0x5C)
