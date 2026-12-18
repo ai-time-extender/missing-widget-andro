@@ -64,6 +64,20 @@ GitHub Actions(`.github/workflows/android.yml`)가 푸시마다 같은 순서로
 - 배포판에는 카카오 키도 넣지 않아 "도로명 주소" 검색이 꺼지고, "동 이름" 검색(앱 안 목록)만 씁니다.
 - 안전Dream Open API 이용약관: 비상업 목적만(5조), 인증키는 남에게 주거나 공개할 수 없음(6조), "자료 출처: 경찰청" 표기.
 
+### Google Play
+
+- **올릴 파일**: 릴리스 워크플로가 APK와 함께 같은 키로 서명한 AAB(`missing-widget-<버전>.aab`)를 만듭니다.
+  AAB는 폰에 바로 깔 수 없으므로 릴리스 페이지에는 붙이지 않고, Actions 실행 결과(아티팩트, 30일 보관)에만 둡니다.
+  Play Console에 처음 올리면 이 키가 업로드 키로 등록됩니다. 버전 코드는 태그에서 계산하므로 Play에 올릴 때마다 태그 버전을 올립니다.
+- **개인정보처리방침**: `tools/relay/pages/privacy/index.html`. 중계 작업이 Pages에 함께 올려
+  `https://<owner>.github.io/<repo>/privacy/`에서 열립니다. 앱의 설정 > 앱 정보에서도 엽니다(`AppLinks`).
+  Firebase(FCM)를 켜거나 서버를 붙이는 등 기기 밖으로 보내는 정보가 생기면 이 방침과 Play 데이터 보안 양식을 함께 고쳐야 합니다.
+- **스토어 등록 문구**: `fastlane/metadata/android/ko-KR/` (제목, 짧은 설명, 자세한 설명).
+- **정부 정보 정책**: 정부 기관이 아닌 앱이 정부 자료를 보여 주므로, 스토어 설명과 앱(시작 화면, 설정 > 앱 정보)에
+  출처 링크와 "정부 기관 앱이 아님"을 밝혀 둡니다.
+- **백그라운드 위치**: Play Console의 민감한 권한 선언과 시연 영상이 필요합니다. 승인되지 않으면 "항상 허용" 없이
+  (앱을 열 때 위치 + 저장한 동네) 내는 빌드로 바꿔야 합니다.
+
 ### 서버·중계 주소
 
 `local.properties` 또는 Gradle 속성에 넣습니다. 모두 비워 두면 예시 데이터로 돕니다.
@@ -109,20 +123,6 @@ python3 tools/dongs/build_dongs.py --version ver20261001 --out feature/settings/
 
 `app/google-services.json`을 두면 FCM 플러그인이 자동으로 붙습니다. 이 파일은 저장소에 올리지 않습니다(`.gitignore`).
 없으면 15분 주기 동기화만으로 돕니다.
-
-## Google Play
-
-- **올릴 파일**: 릴리스 워크플로가 APK와 함께 같은 키로 서명한 AAB(`missing-widget-<버전>.aab`)를 만듭니다.
-  AAB는 폰에 바로 깔 수 없으므로 릴리스 페이지에는 붙이지 않고, Actions 실행 결과(아티팩트, 30일 보관)에만 둡니다.
-  Play Console에 처음 올리면 이 키가 업로드 키로 등록됩니다. 버전 코드는 태그에서 계산하므로 Play에 올릴 때마다 태그 버전을 올립니다.
-- **개인정보처리방침**: `tools/relay/pages/privacy/index.html`. 중계 작업이 Pages에 함께 올려
-  `https://<owner>.github.io/<repo>/privacy/`에서 열립니다. 앱의 설정 > 앱 정보에서도 엽니다(`AppLinks`).
-  Firebase(FCM)를 켜거나 서버를 붙이는 등 기기 밖으로 보내는 정보가 생기면 이 방침과 Play 데이터 보안 양식을 함께 고쳐야 합니다.
-- **스토어 등록 문구**: `fastlane/metadata/android/ko-KR/` (제목, 짧은 설명, 자세한 설명).
-- **정부 정보 정책**: 정부 기관이 아닌 앱이 정부 자료를 보여 주므로, 스토어 설명과 앱(시작 화면, 설정 > 앱 정보)에
-  출처 링크와 "정부 기관 앱이 아님"을 밝혀 둡니다.
-- **백그라운드 위치**: Play Console의 민감한 권한 선언과 시연 영상이 필요합니다. 승인되지 않으면 "항상 허용" 없이
-  (앱을 열 때 위치 + 저장한 동네) 내는 빌드로 바꿔야 합니다.
 
 ## 개인정보 원칙 (코드에 반영된 것)
 
