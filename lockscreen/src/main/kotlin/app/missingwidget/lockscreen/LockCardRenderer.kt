@@ -22,7 +22,8 @@ import java.time.format.DateTimeFormatter
 /**
  * 잠금화면 카드 그림. 사진을 되도록 크게 보여 준다.
  *
- * 위 24%는 시계·날짜 자리로 비우고, 아래 15%는 잠금 아이콘·바로가기 자리로 비운다.
+ * 보이는 화면 기준으로 위 24%는 시계·날짜 자리로 비우고, 아래 15%는 잠금 아이콘·바로가기 자리로 비운다.
+ * 잠금화면이 배경을 1.1배쯤 확대해 보여 주므로 그 비율만큼 줄여 그린다.
  * 그 사이에 글(이름·옷차림·장소·182 안내) 높이를 먼저 재서 남는 높이를 모두 사진(세로 3:4)에 쓴다.
  * 잠금화면 시계는 시스템이 그려 앱이 옮길 수 없다. 픽셀처럼 가운데에 큰 시계를 두는 폰은 시계를 '작게'로
  * 바꾸면 사진이 가리지 않는다(설정 화면에서 안내한다).
@@ -41,6 +42,9 @@ class LockCardRenderer {
         val canvas = Canvas(bitmap)
         val u = widthPx / DESIGN_WIDTH
         canvas.drawColor(BACKGROUND)
+        // 잠금화면은 배경을 가운데 기준으로 조금 확대해 보여 준다(AOSP config_wallpaperMaxScale 1.10).
+        // 아래 자리는 모두 '보이는 화면' 기준이라, 그만큼 줄여 그려야 시계·잠금 아이콘과 겹치지 않는다.
+        canvas.scale(1f / WALLPAPER_ZOOM, 1f / WALLPAPER_ZOOM, widthPx / 2f, heightPx / 2f)
 
         val top = heightPx * TOP
         val bottom = heightPx * BOTTOM
@@ -146,6 +150,9 @@ class LockCardRenderer {
         /** 위는 시계·날짜, 아래는 잠금 아이콘·바로가기 자리. */
         const val TOP = 0.24f
         const val BOTTOM = 0.85f
+
+        /** 시스템이 배경을 쉬는 화면에서 확대해 보여 주는 비율. */
+        const val WALLPAPER_ZOOM = 1.10f
         val BACKGROUND = Color.rgb(0x17, 0x19, 0x1C)
         val PHOTO_BG = Color.rgb(0x2E, 0x32, 0x38)
         val SILHOUETTE = Color.rgb(0x4D, 0x53, 0x5C)
