@@ -1,0 +1,69 @@
+시스템 언어: ko-KR, 시간대: Asia/Seoul
+GPS 보조 앱: 6줄, 마지막 12-18 16:17:08.192  4636  4636 I GpsKeeper: gps 37.4979,127.0276
+uiautomator2 연결: sdk_gphone64_x86_64
+녹화 시작: 01-onboarding
+녹화 끝: 01-onboarding (74.42초)
+녹화 시작: 02-move
+녹화 끝: 02-move (169.1초)
+3분 안에 위젯이 바뀌지 않아 더 기다립니다
+--- 진단: 위젯이 바뀌지 않음
+화면:  9:30 | 오후 9:30 | Wi-Fi 신호가 강합니다. | Wi-Fi 신호가 강합니다. | 휴대전화의 신호가 강합니다. | 3G | 배터리 100퍼센트 | 근처 실종자 | 지금 찾는 중 · 2일째 | 김하늘 8세 | 노란 우비, 남색 바지, 분홍 운동화 | 망원동 부근 · 12월 17일 | 봤어요 182 | 다음 | 홈 | 휴대전화 | 휴대전화 | 메시지 | 메시지 | Chrome | Chrome | 실종자 위젯 | 예상 앱: 실종자 위젯 | Google 검색 | Google 앱 | 음성 검색 | Google 렌즈
+dumpsys location:
+      last location=Location[gps 37.555998,126.902000 hAcc=5.0 et=+46m4s236ms alt=0.0 vAcc=0.5 mslAlt=-22.42352941176469 mslAltAcc=0.5682429 vel=0.0 sAcc=0.5 bear=0.0 bAcc=30.0 {Bundle[{satellites=0, maxCn0=0, meanCn0=0}]}]
+      last location=null
+      last location=Location[fused 37.555998,126.902000 hAcc=5.0 et=+46m4s236ms alt=0.0 vAcc=0.5 mslAlt=-22.42352941176469 mslAltAcc=0.5682429 vel=0.0 sAcc=0.5]
+      service: ProviderRequest[@+1s0ms, HIGH_ACCURACY, WorkSource{10209 app.missingwidget.demo.gpskeeper}]
+        10143/com.google.android.gms[fused_location_provider]/30985BF0 Request[@+1s0ms HIGH_ACCURACY, hiddenFromAppOps, WorkSource{10209 app.missingwidget.demo.gpskeeper}]
+        10209/app.missingwidget.demo.gpskeeper/D1E0B47A Request[@+1s0ms HIGH_ACCURACY, WorkSource{10209 app.missingwidget.demo.gpskeeper}]
+      last location=Location[gps 37.555998,126.902000 hAcc=5.0 et=+46m4s236ms alt=0.0 vAcc=0.5 mslAlt=-22.42352941176469 mslAltAcc=0.5682429 vel=0.0 sAcc=0.5 bear=0.0 bAcc=30.0 {Bundle[{satellites=0, maxCn0=0, meanCn0=0}]}]
+      10209/app.missingwidget.demo.gpskeeper: min/max interval = 1s/1s, total/active/foreground duration = +44m40s709ms/+44m40s699ms/+44m40s699ms, locations = 1894
+    12-18 16:17:02.200: gps provider +registration 10209/app.missingwidget.demo.gpskeeper/D1E0B47A -> Request[@+1s0ms HIGH_ACCURACY, WorkSource{10209 app.missingwidget.demo.gpskeeper}]
+    12-18 16:17:02.211: gps provider request = ProviderRequest[@+1s0ms, HIGH_ACCURACY, WorkSource{10209 app.missingwidget.demo.gpskeeper}]
+    12-18 16:17:05.161: gps provider +registration 10143/com.google.android.gms[fused_location_provider]/30985BF0 -> Request[@+1s0ms HIGH_ACCURACY, hiddenFromAppOps, WorkSource{10209 app.missingwidget.demo.gpskeeper}]
+    12-18 17:01:07.576: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/D1E0B47A
+    12-18 17:01:09.576: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/D1E0B47A
+    12-18 17:01:10.577: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/D1E0B47A
+    12-18 17:01:12.450: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/D1E0B47A
+    12-18 17:01:13.576: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/D1E0B47A
+    12-18 17:01:14.577: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/D1E0B47A
+    12-18 17:01:15.578: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/D1E0B47A
+    12-18 17:01:17.578: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/D1E0B47A
+    12-18 17:01:18.578: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/D1E0B47A
+    12-18 17:01:19.579: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/D1E0B47A
+    12-18 17:01:21.578: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/D1E0B47A
+    12-18 17:01:23.579: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/D1E0B47A
+    12-18 17:01:24.579: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/D1E0B47A
+    12-18 17:01:26.579: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/D1E0B47A
+    12-18 17:01:27.579: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/D1E0B47A
+    12-18 17:01:28.579: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/D1E0B47A
+    12-18 17:01:29.579: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/D1E0B47A
+    12-18 17:01:30.580: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/D1E0B47A
+    12-18 17:01:32.581: gps provider delivered location[1] to 10209/app.missingwidget.demo.gpskeeper/D1E0B47A
+권한: android.permission.ACCESS_COARSE_LOCATION android.permission.ACCESS_BACKGROUND_LOCATION android.permission.ACCESS_COARSE_LOCATION: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED|524288] android.permission.ACCESS_BACKGROUND_LOCATION: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED|RESTRICTION_INSTALLER_EXEMPT]
+GPS 보조 앱: 3789줄, 마지막 ['12-18 17:01:40.585  4636  4636 I GpsKeeper: fused 37.5559983,126.902', '12-18 17:01:42.583  4636  4636 I GpsKeeper: gps 37.555998333333335,126.902', '12-18 17:01:42.584  4636  4636 I GpsKeeper: fused 37.5559983,126.902']
+앱 로그(끝):
+12-18 16:56:37.686  5046  6343 D WM-GreedyScheduler: Constraints met: Scheduling work ID WorkGenerationalId(workSpecId=dacef693-ca56-4434-a41a-8dc8c75e62b3, generation=0)
+12-18 16:56:37.687  5046  6343 D WM-Processor: Work WorkGenerationalId(workSpecId=dacef693-ca56-4434-a41a-8dc8c75e62b3, generation=0) is already enqueued for processing
+12-18 16:56:37.718  5046  6343 D WM-Processor: Processor cancelling df35fa0c-ecc3-46ac-b207-68b7681bdbdd
+12-18 16:56:37.723  5046  6343 D WM-Processor: WorkerWrapper could not be found for df35fa0c-ecc3-46ac-b207-68b7681bdbdd
+12-18 16:56:37.724  5046  6343 D WM-SystemJobScheduler: Cancelling work ID df35fa0c-ecc3-46ac-b207-68b7681bdbdd, Job ID 13
+12-18 16:56:37.725  5046  6343 D WM-GreedyScheduler: Cancelling work ID df35fa0c-ecc3-46ac-b207-68b7681bdbdd
+12-18 16:56:37.742  5046  6343 D WM-SystemJobScheduler: Scheduling work ID fbf13333-43e6-4b63-9605-f84ffc081b48 (app.missingwidget.core.sync.SyncWorker), Job ID 15
+12-18 16:56:37.754  5046  6343 D WM-SystemJobScheduler: Scheduling work ID 38d66f02-5d99-4347-acdd-31f9085eb60c (androidx.glance.session.SessionWorker), Job ID 16
+12-18 16:56:37.756  5046  6343 D WM-GreedyScheduler: Starting work for 38d66f02-5d99-4347-acdd-31f9085eb60c
+12-18 16:56:37.759  5046  5046 D WM-SystemJobService: onStartJob for WorkGenerationalId(workSpecId=38d66f02-5d99-4347-acdd-31f9085eb60c, generation=0)
+12-18 16:56:37.760  5046  6343 D WM-Processor: Processor: processing WorkGenerationalId(workSpecId=38d66f02-5d99-4347-acdd-31f9085eb60c, generation=0)
+12-18 16:56:37.763  5046  6343 D WM-Processor: Work WorkGenerationalId(workSpecId=38d66f02-5d99-4347-acdd-31f9085eb60c, generation=0) is already enqueued for processing
+12-18 16:56:37.770  5046  5046 D WM-WorkerWrapper: Starting work for androidx.glance.session.SessionWorker
+12-18 16:56:37.773  5046  5856 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=dacef693-ca56-4434-a41a-8dc8c75e62b3, class=app.missingwidget.core.sync.SyncWorker, tags={ app.missingwidget.core.sync.SyncWorker } ]
+12-18 16:56:37.777  5046  5046 D WM-Processor: Processor dacef693-ca56-4434-a41a-8dc8c75e62b3 executed; reschedule = false
+12-18 16:56:37.777  5046  5046 D WM-GreedyScheduler: Stopping tracking for WorkGenerationalId(workSpecId=dacef693-ca56-4434-a41a-8dc8c75e62b3, generation=0)
+12-18 16:56:37.777  5046  5046 D WM-SystemJobService: dacef693-ca56-4434-a41a-8dc8c75e62b3 executed on JobScheduler
+12-18 16:56:37.783  5046  6343 D WM-GreedyScheduler: Cancelling work ID dacef693-ca56-4434-a41a-8dc8c75e62b3
+12-18 16:56:37.786  5046  6343 D WM-SystemJobScheduler: Scheduling work ID dacef693-ca56-4434-a41a-8dc8c75e62b3 (app.missingwidget.core.sync.SyncWorker), Job ID 3
+12-18 16:56:37.793  5046  6343 D WM-WorkConstraintsTrack: NetworkRequestConstraintController unregister shared callback
+12-18 16:57:23.019  5046  5046 D GlanceSessionManager: Closing session appWidget-2 wasOpen=false hasError=false events=[]
+12-18 16:57:23.020  5046  5856 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=38d66f02-5d99-4347-acdd-31f9085eb60c, class=androidx.glance.session.SessionWorker, tags={ androidx.glance.session.SessionWorker } ]
+12-18 16:57:23.021  5046  5046 D WM-Processor: Processor 38d66f02-5d99-4347-acdd-31f9085eb60c executed; reschedule = false
+12-18 16:57:23.022  5046  5046 D WM-SystemJobService: 38d66f02-5d99-4347-acdd-31f9085eb60c executed on JobScheduler
+12-18 16:57:23.024  5046  5856 D WM-GreedyScheduler: Cancelling work ID 38d66f02-5d99-4347-acdd-31f9085eb60c

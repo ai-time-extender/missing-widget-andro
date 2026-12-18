@@ -1,0 +1,63 @@
+[
+  {
+    "name": "01-onboarding",
+    "file": "01-onboarding.mp4",
+    "captions": [
+      {
+        "start": 5.91,
+        "end": 11.87,
+        "text": "앱 처음 실행 · First launch"
+      },
+      {
+        "start": 11.87,
+        "end": 25.8,
+        "text": "위치를 쓰는 이유를 먼저 알림 (백그라운드 사용 포함)\nProminent disclosure before any permission request"
+      },
+      {
+        "start": 25.8,
+        "end": 33.07,
+        "text": "대략 위치 권한 요청 (정밀 위치는 요청하지 않음)\nRuntime permission: approximate location only"
+      },
+      {
+        "start": 33.07,
+        "end": 40.64,
+        "text": "위젯·잠금화면 갱신을 위해 '항상 허용'을 따로 요청\nWhy 'Allow all the time' is needed: widget updates while app is closed"
+      },
+      {
+        "start": 40.64,
+        "end": 50.36,
+        "text": "시스템 설정에서 사용자가 '항상 허용'을 고름\nUser selects 'Allow all the time' in system settings"
+      },
+      {
+        "start": 50.36,
+        "end": 57.21,
+        "text": "지금 위치(강남역) 근처에는 실종 신고가 없음 · 예시 데이터\nNo cases near the current location (demo data)"
+      },
+      {
+        "start": 57.21,
+        "end": 69.42,
+        "text": "홈 화면에 위젯 추가\nAdd the home-screen widget"
+      },
+      {
+        "start": 69.42,
+        "end": 74.42,
+        "text": "앱은 닫혀 있고, 위젯은 '근처에 없음'\nApp closed; widget shows no nearby cases"
+      }
+    ],
+    "gap_before_min": 0,
+    "duration": 74.42
+  },
+  {
+    "name": "02-move",
+    "file": "02-move.mp4",
+    "captions": [
+      {
+        "start": 0.0,
+        "end": 169.1,
+        "text": "앱을 연 적 없이 1km 넘게 이동 (강남역 → 망원동)\nApp stays closed while the user moves >1 km"
+      }
+    ],
+    "gap_before_min": 0,
+    "duration": 169.1
+  }
+]
