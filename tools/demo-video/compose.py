@@ -107,16 +107,25 @@ def main() -> int:
         if seg.get("gap_before_min"):
             m = seg["gap_before_min"]
             parts.append(card(f"gap-{i}", [f"약 {m}분 뒤 (앱은 계속 닫혀 있음)", f"About {m} min later (app still closed)"], 3, 44))
-        filters = [
-            "fps=30",
-            f"scale=-2:{H - TOP - BOTTOM}",
-            f"pad={W}:{H}:(ow-iw)/2:{TOP}:color={BG}",
-            "setsar=1",
+        # 화면이 멈춰 있으면 screenrecord는 프레임을 한두 장만 남긴다(길이 0인 파일도 나온다).
+        # 녹화한 길이만큼의 바탕 위에 폰 화면을 얹고, 끝난 뒤에는 마지막 장면을 그대로 둔다.
+        dur = float(seg["duration"])
+        graph = [
+            f"[1:v]setpts=PTS-STARTPTS,scale=-2:{H - TOP - BOTTOM},setsar=1[phone]",
+            f"[0:v][phone]overlay=x=(W-w)/2:y={TOP}:eof_action=repeat:shortest=0",
         ]
+        texts: list[str] = []
         for cap in seg["captions"]:
-            filters += tx.block(cap["text"].splitlines(), TOP / 2, 34, f"gte(t,{cap['start']})*lt(t,{cap['end']})")
-        filters.append(tx.note())
-        parts.append(encode(["-i", str(src)], filters, work / f"seg-{i}.mp4"))
+            texts += tx.block(cap["text"].splitlines(), TOP / 2, 34, f"gte(t,{cap['start']})*lt(t,{cap['end']})")
+        texts += [tx.note(), "setsar=1"]
+        dst = work / f"seg-{i}.mp4"
+        run([
+            "ffmpeg", "-y", "-loglevel", "error",
+            "-f", "lavfi", "-i", f"color=c={BG}:s={W}x{H}:r=30:d={dur:.2f}", "-i", str(src),
+            "-filter_complex", ";".join(graph) + "," + ",".join(texts) + "[v]", "-map", "[v]",
+            "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "23", "-pix_fmt", "yuv420p", "-r", "30", str(dst),
+        ])
+        parts.append(dst)
 
     # 조각마다 인코딩 설정이 조금씩 달라 그대로 붙이면 일부가 빠진다. concat 필터로 다시 인코딩한다.
     inputs = [x for part in parts for x in ("-i", str(part))]
