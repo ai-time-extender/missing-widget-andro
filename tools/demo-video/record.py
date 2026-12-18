@@ -225,7 +225,8 @@ def back_to_nearby() -> None:
         c.dev().press("back")
         time.sleep(1.5)
     if not c.find(("찾고 있어요",), exact=True):
-        c.sh(f"am start -W -n {c.ACTIVITY}")
+        # 위젯에서 바로 연 상세 화면은 아래에 첫 화면이 없다. 앱 첫 화면을 새로 연다.
+        c.sh(f"am start -W --activity-clear-task -n {c.ACTIVITY}")
     c.wait_for(("찾고 있어요",), 20, exact=True)
 
 
@@ -310,7 +311,7 @@ def in_app(r: Recorder) -> None:
     r.caption("'182 전화 열기': 전화 앱에 182만 입력됨, 통화는 사용자가 직접\n'Open 182 call': dialer opens with 182, user places the call")
     c.tap_text(("182 전화 열기",), 10)
     time.sleep(6)
-    c.dev().press("back")
+    c.sh(f"am start -W --activity-clear-task -n {c.ACTIVITY}")  # 전화 앱에서 바로 앱 첫 화면으로
     time.sleep(2)
     back_to_nearby()
     r.caption("앱에서도 옆으로 넘겨 근처 실종자를 차례로 봄\nSwipe to see each nearby case in the app")
