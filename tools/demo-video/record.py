@@ -6,8 +6,8 @@
   1. 위치를 쓰는 이유 안내(눈에 띄는 공개)와 동의
   2. 시스템의 대략 위치 권한 요청
   3. '항상 허용'(백그라운드 위치) 요청과 설정 화면
-  4. 홈 화면에 위젯 추가 (처음 위치는 예시 인물들과 먼 강남역이라 '없어요')
-  5. 앱을 닫은 채 위치를 망원동으로 옮김 → 위젯이 그 동네 실종자로 바뀜
+  4. 홈 화면에 위젯 추가, 잠금화면 카드 켜기 (처음 위치는 예시 인물들과 먼 강남역이라 '없어요')
+  5. 앱을 닫은 채 위치를 망원동으로 옮김 → 위젯과 잠금화면이 그 동네 실종자로 바뀜
 
     python3 record.py --apk app-debug.apk --keeper gps-keeper.apk --out video
 
@@ -116,6 +116,7 @@ def prepare(apk: str, keeper: str | None) -> None:
     c.sh("settings put system screen_off_timeout 1800000")
     c.sh("settings put secure location_mode 3")
     c.sh("input keyevent KEYCODE_WAKEUP")
+    c.sh("locksettings set-disabled false")  # 밀어서 여는 잠금화면 (비밀번호 없음)
     c.sh("wm dismiss-keyguard")
     c.sh("settings put global sysui_demo_allowed 1")
     for extra in (
@@ -149,6 +150,19 @@ def diagnose(title: str) -> None:
     crash = c.sh("logcat -d -b crash").strip()
     if crash:
         c.log("앱 오류:\n" + "\n".join(crash.splitlines()[:30]))
+
+
+def lock_and_wake() -> None:
+    """화면을 껐다 켜서 잠금화면을 띄운다(밀어서 여는 잠금)."""
+    c.sh("input keyevent KEYCODE_SLEEP")
+    time.sleep(3)
+    c.sh("input keyevent KEYCODE_WAKEUP")
+    time.sleep(2)
+
+
+def unlock() -> None:
+    c.sh("wm dismiss-keyguard")
+    time.sleep(2)
 
 
 def widget_shows(names: tuple[str, ...]) -> bool:
@@ -201,11 +215,26 @@ def run(out: Path, wait_minutes: int) -> int:
         r.caption("홈 화면에 위젯 추가\nUser adds the home-screen widget")
         c.tap_text(("홈 화면에 추가", "자동으로 추가", "Add to home screen", "Add automatically", "추가", "Add"), 20, other_pkg=True)
         time.sleep(2)
+        # ---- 잠금화면 카드 켜기 (선택 기능) ----
+        c.tap_text(("설정",), 20, exact=True)
+        row = c.wait_for(("잠금화면에 근처 카드 띄우기",), 20)
+        r.caption("설정에서 잠금화면 카드도 켬 (선택)\nUser also turns on the lock-screen card (optional)")
+        time.sleep(3)
+        w, _ = c.size()
+        c.tap(int(w * 0.85), c.center(row)[1] + 15)  # 스위치는 같은 줄 오른쪽 끝
+        time.sleep(4)
         c.sh("input keyevent KEYCODE_HOME")
-        time.sleep(8)
+        time.sleep(6)
         r.caption("앱을 닫음 · 위젯은 '근처에 없음'\nApp closed · widget shows no nearby cases")
         time.sleep(5)
         r.stop()
+
+        lock_and_wake()
+        r.start("01b-lock-before")
+        r.caption("잠금화면에도 아직 카드 없음\nLock screen: no card yet")
+        time.sleep(5)
+        r.stop()
+        unlock()
 
         # ---- 2조각: 앱을 닫은 채 이동 ----
         r.start("02-move")
@@ -240,6 +269,13 @@ def run(out: Path, wait_minutes: int) -> int:
             r.caption("백그라운드 위치로 위젯이 새 동네 실종자로 바뀜\nWidget updates in the background with nearby cases")
             time.sleep(9)
             r.stop()
+            time.sleep(10)  # 잠금화면 그림을 만들어 넣을 때까지
+            lock_and_wake()
+            r.start("04-lock-after")
+            r.caption("잠금화면에도 근처 실종자 카드가 뜸\nLock screen shows the nearby case too")
+            time.sleep(8)
+            r.stop()
+            unlock()
     except Exception as e:  # noqa: BLE001
         ok = False
         c.log(f"::error::녹화 중 실패: {e}")
