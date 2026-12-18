@@ -6,6 +6,8 @@ name: Release
 # - 서명 키는 Actions 비밀값 RELEASE_KEYSTORE_BASE64, RELEASE_KEYSTORE_PASSWORD에 둔다.
 # - 이 파일이나 서명 설정을 바꾸는 PR에서는 올리지 않고 빌드만 확인한다.
 # - 태그에 "-"가 있으면(v0.3.0-beta.1) 미리보기(pre-release)로 올린다.
+# - Google Play에 올릴 AAB(같은 키로 서명)도 함께 만든다. AAB는 폰에 바로 깔 수 없으므로 릴리스 페이지에는
+#   붙이지 않고 Actions 실행 결과(아티팩트)에만 둔다. Play Console에 이 파일을 올린다.
 
 on:
   push:
@@ -85,7 +87,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 tools/dongs/build_dongs.py --version ver20261001 --out feature/settings/src/main/assets/dongs.json
 
-      - name: 배포판 APK 빌드
+      - name: 배포판 APK·AAB 빌드
         env:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           OWNER: ${{ github.repository_owner }}
@@ -93,7 +95,7 @@ jobs:
         run: |
           export MISSING_RELAY_URL="https://${OWNER,,}.github.io/${REPO}/"
           echo "중계 주소: $MISSING_RELAY_URL"
-          ./gradlew assembleRelease --stacktrace \
+          ./gradlew assembleRelease bundleRelease --stacktrace \
             -PappVersionName="${{ steps.version.outputs.name }}" \
             -PappVersionCode="${{ steps.version.outputs.code }}"
 
@@ -118,14 +120,27 @@ jobs:
           fi
           (cd "$dist" && sha256sum "$file" > "$file.sha256" && cat "$file.sha256")
           echo "file=$file" >> "$GITHUB_OUTPUT"
+
+          # Google Play용 AAB. APK가 서명됐으면 AAB도 같은 키로 서명됐는지 확인한다(Play Console의 업로드 키).
+          aab="missing-widget-${{ steps.version.outputs.name }}.aab"
+          cp app/build/outputs/bundle/release/app-release.aab "$dist/$aab"
+          if [ -f "$out/app-release.apk" ]; then
+            jarsigner -verify "$dist/$aab" | tee "$RUNNER_TEMP/aab-verify.txt"
+            grep -q "jar verified" "$RUNNER_TEMP/aab-verify.txt"
+            keytool -printcert -jarfile "$dist/$aab" | grep -E "SHA256|Owner"
+          else
+            mv "$dist/$aab" "$dist/${aab%.aab}-unsigned.aab"
+            aab="${aab%.aab}-unsigned.aab"
+          fi
+          (cd "$dist" && sha256sum "$aab" > "$aab.sha256" && cat "$aab.sha256")
           echo "dist=$dist" >> "$GITHUB_OUTPUT"
 
-      - name: APK 올리기 (Actions)
+      - name: APK·AAB 올리기 (Actions)
         uses: actions/upload-artifact@v4
         with:
           name: missing-widget-${{ steps.version.outputs.name }}
           path: ${{ steps.apk.outputs.dist }}/
-          retention-days: 14
+          retention-days: 30
 
       - name: GitHub Release 만들기 (있으면 APK만 붙이기)
         if: github.ref_type == 'tag'

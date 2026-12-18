@@ -50,6 +50,7 @@ import app.missingwidget.core.model.LocationMode
 import app.missingwidget.core.model.PlaceSlot
 import app.missingwidget.core.model.RestoreMode
 import app.missingwidget.core.model.UserSettings
+import app.missingwidget.core.ui.AppLinks
 import app.missingwidget.core.ui.ChoiceChips
 import app.missingwidget.core.ui.MwColors
 import app.missingwidget.core.ui.MwScreen
@@ -183,6 +184,19 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { confirm = Confirm.DeleteAll }.padding(vertical = 6.dp),
             )
         }
+        SectionTitle("앱 정보")
+        SurfaceCard {
+            LinkRow("개인정보처리방침") { openLink(context, AppLinks.PRIVACY_POLICY) }
+            HorizontalDivider(color = MwColors.Line)
+            LinkRow("자료 원본 보기: 경찰청 안전Dream") { openLink(context, AppLinks.SAFE182) }
+            HorizontalDivider(color = MwColors.Line)
+            Text(
+                AppLinks.NOT_GOVERNMENT,
+                style = MaterialTheme.typography.bodySmall,
+                color = MwColors.Muted,
+                modifier = Modifier.padding(vertical = 6.dp),
+            )
+        }
         Spacer(Modifier.height(20.dp))
         SourceFooter("자료 출처: 경찰청 안전Dream · 버전 ${appVersion()}")
         Spacer(Modifier.height(20.dp))
@@ -247,6 +261,23 @@ private fun DataSourceCard(mode: DataMode, status: DirectStatus, onRefetch: () -
                 TextButton(onClick = onRefetch) { Text("지금 다시 받기") }
             }
         }
+    }
+}
+
+@Composable
+private fun LinkRow(label: String, onClick: () -> Unit) {
+    Text(
+        label,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MwColors.Ink,
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(vertical = 6.dp),
+    )
+}
+
+/** 브라우저가 없는 폰에서도 앱이 죽지 않게 한다. */
+private fun openLink(context: android.content.Context, url: String) {
+    runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
 

@@ -12,6 +12,10 @@
         tools:node="remove" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 이 앱은 알림을 띄우지 않는다. FCM 라이브러리가 넣는 알림 권한을 빼 둔다(변경 신호는 데이터 메시지라 필요 없다). -->
+    <uses-permission
+        android:name="android.permission.POST_NOTIFICATIONS"
+        tools:node="remove" />
 
     <!-- 전화를 대신 걸지 않으므로 CALL_PHONE은 쓰지 않는다. 다이얼러 여는 데만 필요한 조회. -->
     <queries>

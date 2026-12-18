@@ -137,7 +137,11 @@ fun LocationNoticeScreen(
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Numbered(1, "대략 위치만 받아요", "약 1km 단위예요. 정확한 위치는 요청하지 않아요.")
             Numbered(2, "1km 넘게 움직일 때만 확인해요", "마지막 위치 하나만 기기에 두고, 이동 기록은 남기지 않아요.")
-            Numbered(3, "서버는 위치를 저장하지 않아요", "근처 계산이 끝나면 바로 버려요.")
+            if (viewModel.locationStaysOnDevice) {
+                Numbered(3, "위치는 폰 밖으로 보내지 않아요", "근처 계산은 폰 안에서 해요.")
+            } else {
+                Numbered(3, "서버는 위치를 저장하지 않아요", "근처 계산이 끝나면 바로 버려요.")
+            }
         }
         Spacer(Modifier.height(18.dp))
         Text(
@@ -157,7 +161,7 @@ fun LocationNoticeScreen(
         Spacer(Modifier.height(16.dp))
     }
 
-    reading?.let { t -> TermsDialog(t, onDismiss = { reading = null }) }
+    reading?.let { t -> TermsDialog(t.title, t.body(viewModel.locationStaysOnDevice), onDismiss = { reading = null }) }
 }
 
 @Composable
@@ -218,7 +222,7 @@ private fun ConsentRow(label: String, checked: Boolean, onChange: (Boolean) -> U
     }
 }
 
-private enum class Terms(val title: String, val body: String) {
+private enum class Terms(val title: String, private val serverBody: String, private val onDeviceBody: String = serverBody) {
     // 법률 검토 전 초안. 출시 전에 위치정보사업자 신고 내용과 맞춰 확정해야 한다.
     Location(
         "위치기반서비스 이용약관 (초안)",
@@ -234,18 +238,25 @@ private enum class Terms(val title: String, val body: String) {
             "이용 목적: 내 근처 실종 신고를 골라 홈 위젯과 잠금화면에 보여 주기\n" +
             "보관: 기기에는 마지막 위치 하나만 암호화해 두고, 서버는 근처 계산 직후 버립니다.\n" +
             "거부할 권리: 동의하지 않아도 동네를 직접 정해 쓸 수 있습니다.",
+        "수집 항목: 기기의 대략 위치(소수점 둘째 자리로 자른 좌표)\n" +
+            "이용 목적: 내 근처 실종 신고를 골라 홈 위젯과 잠금화면에 보여 주기\n" +
+            "보관: 기기에는 마지막 위치 하나만 암호화해 둡니다. 근처 계산은 기기 안에서 하고, 위치를 기기 밖으로 보내지 않습니다.\n" +
+            "거부할 권리: 동의하지 않아도 동네를 직접 정해 쓸 수 있습니다.",
     ),
+    ;
+
+    fun body(locationStaysOnDevice: Boolean) = if (locationStaysOnDevice) onDeviceBody else serverBody
 }
 
 @Composable
-private fun TermsDialog(terms: Terms, onDismiss: () -> Unit) {
+private fun TermsDialog(title: String, body: String, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text("닫기") } },
-        title = { Text(terms.title, style = MaterialTheme.typography.titleMedium) },
+        title = { Text(title, style = MaterialTheme.typography.titleMedium) },
         text = {
             Text(
-                terms.body,
+                body,
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             )
