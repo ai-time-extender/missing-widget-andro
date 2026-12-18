@@ -89,10 +89,10 @@ jobs:
           ls -l video || exit 1
           test -f video/timeline.json || exit 1
           command -v ffmpeg >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
-          curl -sSfL -o "$RUNNER_TEMP/NotoSansKR.ttf" "https://raw.githubusercontent.com/google/fonts/main/ofl/notosanskr/NotoSansKR%5Bwght%5D.ttf"
-          python3 tools/demo-video/compose.py --dir video --font "$RUNNER_TEMP/NotoSansKR.ttf" --out video/location-demo.mp4
+          curl -sSfL -o "$RUNNER_TEMP/NotoSansKR-Medium.otf" "https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/SubsetOTF/KR/NotoSansKR-Medium.otf"
+          python3 tools/demo-video/compose.py --dir video --font "$RUNNER_TEMP/NotoSansKR-Medium.otf" --out video/location-demo.mp4
           # 확인용: 3초마다 한 장씩 모은 미리보기
-          ffmpeg -loglevel error -y -i video/location-demo.mp4 -vf "fps=1/3,scale=180:-1,tile=10x4" -frames:v 1 video/contact-sheet.png
+          ffmpeg -loglevel error -y -i video/location-demo.mp4 -vf "fps=1/3,scale=180:-1,tile=10x5" -frames:v 1 video/contact-sheet.png
           ffprobe -v error -show_entries format=duration -of csv=p=0 video/location-demo.mp4
 
       - name: 결과 올리기 (Actions)

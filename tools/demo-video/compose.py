@@ -3,9 +3,10 @@
 
     python3 compose.py --dir video --font NotoSansKR.ttf --out video/location-demo.mp4
 
-- 위에는 단계 자막(한국어/영어 두 줄), 아래에는 "예시 데이터" 안내를 늘 띄운다.
-- 조각 사이에 기다린 시간이 있으면 "약 N분 뒤" 화면을 2초 넣는다(편집했음을 숨기지 않는다).
-- 세로 720px 폭, 30fps, H.264로 맞춘다. ffmpeg가 PATH에 있어야 한다.
+- 1080x1920 세로 화면. 폰 화면은 가운데, 단계 자막(한국어/영어)은 그 위 띠에 둬서 앱 화면을 가리지 않는다.
+- 맨 앞에 무엇을 보여 주는 영상인지 3초 안내, 아래 띠에는 "예시 데이터" 안내를 늘 띄운다.
+- 조각 사이에 기다린 시간이 있으면 "약 N분 뒤" 화면을 넣는다(편집했음을 숨기지 않는다).
+- 30fps, H.264. ffmpeg가 PATH에 있어야 한다.
 """
 from __future__ import annotations
 
@@ -14,8 +15,19 @@ import json
 import subprocess
 from pathlib import Path
 
-W, H = 720, 1600
+W, H = 1080, 1920
+TOP, BOTTOM = 250, 90  # 자막 띠, 안내 띠
+BG = "0x1E1E1C"
 NOTE = "예시 데이터(가상의 인물)로 촬영 · Recorded with demo data (fictional people)"
+INTRO = (
+    "실종자 위젯 · 위치 권한 시연\n"
+    "Missing Person Widget · location permission demo\n\n"
+    "홈 화면 위젯과 잠금화면이 '내 근처' 실종자를 보여 주도록,\n"
+    "앱이 닫혀 있을 때도 대략 위치를 씁니다.\n\n"
+    "The widget and lock screen show missing-person cases\n"
+    "near the user, so the app uses approximate location\n"
+    "in the background, even when the app is closed."
+)
 
 
 def run(cmd: list[str]) -> None:
@@ -27,16 +39,13 @@ def esc(path: Path) -> str:
     return str(path).replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
 
 
-def drawtext(textfile: Path, font: Path, y: str, size: int, enable: str | None = None) -> str:
+def drawtext(textfile: Path, font: Path, y: str, size: int, enable: str | None = None, color: str = "white") -> str:
     parts = [
         f"fontfile='{esc(font)}'",
         f"textfile='{esc(textfile)}'",
-        "fontcolor=white",
+        f"fontcolor={color}",
         f"fontsize={size}",
-        "line_spacing=10",
-        "box=1",
-        "boxcolor=black@0.72",
-        "boxborderw=18",
+        f"line_spacing={size // 2}",
         "x=(w-text_w)/2",
         f"y={y}",
     ]
@@ -59,28 +68,37 @@ def main() -> int:
     note = work / "note.txt"
     note.write_text(NOTE, encoding="utf-8")
 
-    parts: list[Path] = []
+    def card(name: str, text: str, seconds: float, size: int) -> Path:
+        tf = work / f"{name}.txt"
+        tf.write_text(text, encoding="utf-8")
+        out = work / f"{name}.mp4"
+        run([
+            "ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"color=c={BG}:s={W}x{H}:r=30:d={seconds}",
+            "-vf", ",".join([drawtext(tf, font, "(h-text_h)/2", size), drawtext(note, font, f"h-{BOTTOM}+({BOTTOM}-text_h)/2", 26, color="0xB8B8B0")]),
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "30", str(out),
+        ])
+        return out
+
+    parts: list[Path] = [card("intro", INTRO, 5, 36)]
     for i, seg in enumerate(segments):
         src = d / seg["file"]
         if not src.exists():
             print(f"조각 없음: {src}")
             continue
         if seg.get("gap_before_min"):
-            gap = work / f"gap-{i}.txt"
-            gap.write_text(f"약 {seg['gap_before_min']}분 뒤 (앱은 계속 닫혀 있음)\nAbout {seg['gap_before_min']} min later (app still closed)", encoding="utf-8")
-            card = work / f"gap-{i}.mp4"
-            run([
-                "ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"color=c=0x1E1E1C:s={W}x{H}:r=30:d=2.5",
-                "-vf", drawtext(gap, font, "(h-text_h)/2", 34),
-                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "30", str(card),
-            ])
-            parts.append(card)
-        filters = [f"scale={W}:{H}:force_original_aspect_ratio=decrease", f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=0x1E1E1C", "fps=30"]
+            m = seg["gap_before_min"]
+            parts.append(card(f"gap-{i}", f"약 {m}분 뒤 (앱은 계속 닫혀 있음)\nAbout {m} min later (app still closed)", 3, 44))
+        phone_h = H - TOP - BOTTOM
+        filters = [
+            f"scale=-2:{phone_h}",
+            f"pad={W}:{H}:(ow-iw)/2:{TOP}:color={BG}",
+            "fps=30",
+        ]
         for j, cap in enumerate(seg["captions"]):
             tf = work / f"cap-{i}-{j}.txt"
             tf.write_text(cap["text"], encoding="utf-8")
-            filters.append(drawtext(tf, font, "110", 26, f"between(t,{cap['start']},{cap['end']})"))
-        filters.append(drawtext(note, font, "h-text_h-70", 20))
+            filters.append(drawtext(tf, font, f"({TOP}-text_h)/2", 34, f"between(t,{cap['start']},{cap['end']})"))
+        filters.append(drawtext(note, font, f"h-{BOTTOM}+({BOTTOM}-text_h)/2", 26, color="0xB8B8B0"))
         dst = work / f"seg-{i}.mp4"
         run([
             "ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-vf", ",".join(filters),

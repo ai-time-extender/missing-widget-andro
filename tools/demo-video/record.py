@@ -152,7 +152,8 @@ def diagnose(title: str) -> None:
 
 
 def widget_shows(names: tuple[str, ...]) -> bool:
-    return c.find(names, other_pkg=True) is not None
+    # 위젯 글자는 런처 창 안에 있지만 앱 패키지 이름을 달고 나온다. 앱은 닫혀 있으니 패키지로 거르지 않는다.
+    return c.find(names) is not None
 
 
 def run(out: Path, wait_minutes: int) -> int:
@@ -164,84 +165,80 @@ def run(out: Path, wait_minutes: int) -> int:
         r.start("01-onboarding")
         c.sh(f"am start -W -n {c.ACTIVITY}")
         c.wait_for(("시작하기",), 40)
-        r.caption("앱 처음 실행 · First launch")
+        r.caption("앱 처음 실행\nFirst launch")
         time.sleep(2)
         c.tap_text(("만 14세 이상입니다",))
         c.tap_text(("시작하기",))
         c.wait_for(("위치를 이렇게 씁니다",))
-        r.caption("위치를 쓰는 이유를 먼저 알림 (백그라운드 사용 포함)\nProminent disclosure before any permission request")
+        r.caption("권한을 묻기 전에 위치를 쓰는 이유부터 안내\nProminent disclosure before any permission request")
         time.sleep(6)
         c.tap_text(("[필수] 위치기반서비스 이용약관",))
         c.tap_text(("[필수] 개인위치정보 수집·이용 동의",))
         time.sleep(1)
         c.tap_text(("동의하고 위치 허용하기",))
-        r.caption("대략 위치 권한 요청 (정밀 위치는 요청하지 않음)\nRuntime permission: approximate location only")
+        r.caption("대략 위치 권한 요청 (정밀 위치는 묻지 않음)\nRuntime prompt: approximate location only")
         btn = c.wait_for(("앱 사용 중에만 허용", "While using the app"), 20)
         time.sleep(3)
         btn.click()
         c.wait_for(("마지막으로 '항상 허용'",), 20)
-        r.caption("위젯·잠금화면 갱신을 위해 '항상 허용'을 따로 요청\nWhy 'Allow all the time' is needed: widget updates while app is closed")
+        r.caption("앱을 닫아도 위젯이 바뀌도록 '항상 허용'을 따로 요청\nAsks for 'Allow all the time' so the widget can update")
         time.sleep(5)
         c.tap_text(("'항상 허용' 고르러 가기",))
         always = c.wait_for(("항상 허용", "Allow all the time"), 20, exact=True)
-        r.caption("시스템 설정에서 사용자가 '항상 허용'을 고름\nUser selects 'Allow all the time' in system settings")
+        r.caption("설정에서 사용자가 직접 '항상 허용'을 고름\nUser picks 'Allow all the time' in system settings")
         time.sleep(3)
         always.click()
         time.sleep(3)
         c.dev().press("back")
         c.wait_for(("찾고 있어요", "근처에서 찾고 있는 사람이 없어요", "기준 위치가 없어요", "홈 화면에 위젯을 두면"), 60)
-        r.caption("지금 위치(강남역) 근처에는 실종 신고가 없음 · 예시 데이터\nNo cases near the current location (demo data)")
+        r.caption("지금 위치(강남역) 근처에는 실종 신고 없음\nNo cases near the current location")
         time.sleep(4)
         if c.find(("기준 위치가 없어요",)):
             diagnose("앱이 아직 위치를 받지 못함")
         # ---- 위젯 추가 ----
         c.tap_text(("홈 화면에 위젯을 두면",), 20)
-        r.caption("홈 화면에 위젯 추가\nAdd the home-screen widget")
+        r.caption("홈 화면에 위젯 추가\nUser adds the home-screen widget")
         c.tap_text(("홈 화면에 추가", "자동으로 추가", "Add to home screen", "Add automatically", "추가", "Add"), 20, other_pkg=True)
         time.sleep(2)
         c.sh("input keyevent KEYCODE_HOME")
         time.sleep(8)
-        r.caption("앱은 닫혀 있고, 위젯은 '근처에 없음'\nApp closed; widget shows no nearby cases")
+        r.caption("앱을 닫음 · 위젯은 '근처에 없음'\nApp closed · widget shows no nearby cases")
         time.sleep(5)
         r.stop()
 
         # ---- 2조각: 앱을 닫은 채 이동 ----
         r.start("02-move")
-        r.caption("앱을 연 적 없이 1km 넘게 이동 (강남역 → 망원동)\nApp stays closed while the user moves >1 km")
+        r.caption("앱을 열지 않은 채 1km 넘게 이동 (강남역 → 망원동)\nApp stays closed while the user moves (>1 km)")
         time.sleep(3)
         geo(*NEAR)
         moved_at = time.time()
+        time.sleep(9)
+        r.stop()
+
+        # ---- 기다리기: 시스템이 위치를 넘겨줄 때까지 (앱은 계속 닫혀 있음) ----
+        end = moved_at + wait_minutes * 60
+        last_note = 0.0
         changed = False
-        while time.time() - r.t0 < 165:
+        while time.time() < end:
             geo(*NEAR)
             if widget_shows(c.DEMO_NAMES):
                 changed = True
                 break
-            time.sleep(5)
-        if changed:
-            r.caption("백그라운드 위치로 위젯이 새 동네 실종자로 바뀜\nWidget updated in the background with nearby cases")
-            time.sleep(8)
-            r.stop()
+            if time.time() - last_note > 300:
+                last_note = time.time()
+                c.log(f"기다리는 중: 이동 뒤 {round((time.time() - moved_at) / 60, 1)}분")
+            time.sleep(10)
+        if not changed:
+            diagnose("위젯이 바뀌지 않음")
+            ok = False
         else:
+            waited = (time.time() - moved_at) / 60
+            c.log(f"위젯이 바뀜: 이동 뒤 {waited:.1f}분")
+            r.start("03-updated")
+            r.segments[-1]["gap_before_min"] = max(1, round(waited))
+            r.caption("백그라운드 위치로 위젯이 새 동네 실종자로 바뀜\nWidget updates in the background with nearby cases")
+            time.sleep(9)
             r.stop()
-            c.log("3분 안에 위젯이 바뀌지 않아 더 기다립니다")
-            end = time.time() + wait_minutes * 60
-            while time.time() < end:
-                geo(*NEAR)
-                if widget_shows(c.DEMO_NAMES):
-                    changed = True
-                    break
-                time.sleep(15)
-            if not changed:
-                diagnose("위젯이 바뀌지 않음")
-                ok = False
-            else:
-                minutes = max(1, round((time.time() - moved_at) / 60))
-                r.start("03-updated")
-                r.segments[-1]["gap_before_min"] = minutes
-                r.caption("백그라운드 위치로 위젯이 새 동네 실종자로 바뀜\nWidget updated in the background with nearby cases")
-                time.sleep(8)
-                r.stop()
     except Exception as e:  # noqa: BLE001
         ok = False
         c.log(f"::error::녹화 중 실패: {e}")
