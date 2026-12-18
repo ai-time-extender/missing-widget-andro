@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 테마 아이콘(Android 13+)용 한 색 모양. ic_launcher_foreground와 같은 모양이며, 시스템이 색을 입힌다. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M28,48a20,20 0,1 0,40 0a20,20 0,1 0,-40 0Z M33,48a15,15 0,1 0,30 0a15,15 0,1 0,-30 0Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M60.73,63.56L73.46,76.29A4,4 0,0 0,79.12 70.63L66.39,57.9Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M42.8,42.5a5.2,5.2 0,1 0,10.4 0a5.2,5.2 0,1 0,-10.4 0Z" />
+    <group>
+        <clip-path android:pathData="M35.5,48a12.5,12.5 0,1 0,25 0a12.5,12.5 0,1 0,-25 0Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M35,66L35,58.5C35,52.4 40.6,49.4 48,49.4C55.4,49.4 61,52.4 61,58.5L61,66Z" />
+    </group>
+</vector>

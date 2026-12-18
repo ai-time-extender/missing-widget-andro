@@ -1,14 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 임시 아이콘: 파란 바탕 위 흰 사람 윤곽. 출시 전에 디자인 아이콘으로 바꾼다. -->
+<!-- 앱 아이콘: 돋보기 속 사람(사람을 찾는다). 검정 바탕(@color/ic_background) 위 흰 돋보기,
+     사람은 앱의 "지금 찾는 중" 주황. 모든 모양은 적응형 아이콘의 안전 영역(가운데 지름 66) 안에 있다.
+     Play 스토어용 512px 아이콘도 같은 모양으로 만든다. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- 돋보기 테 -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M54,44m-9,0a9,9 0,1 1,18 0a9,9 0,1 1,-18 0" />
+        android:fillType="evenOdd"
+        android:pathData="M28,48a20,20 0,1 0,40 0a20,20 0,1 0,-40 0Z M33,48a15,15 0,1 0,30 0a15,15 0,1 0,-30 0Z" />
+    <!-- 손잡이 -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M36,74C36,63 44,56 54,56C64,56 72,63 72,74Z" />
+        android:pathData="M60.73,63.56L73.46,76.29A4,4 0,0 0,79.12 70.63L66.39,57.9Z" />
+    <!-- 사람: 머리 -->
+    <path
+        android:fillColor="#F0703F"
+        android:pathData="M42.8,42.5a5.2,5.2 0,1 0,10.4 0a5.2,5.2 0,1 0,-10.4 0Z" />
+    <!-- 사람: 어깨(렌즈 안쪽 원으로 자름) -->
+    <group>
+        <clip-path android:pathData="M35.5,48a12.5,12.5 0,1 0,25 0a12.5,12.5 0,1 0,-25 0Z" />
+        <path
+            android:fillColor="#F0703F"
+            android:pathData="M35,66L35,58.5C35,52.4 40.6,49.4 48,49.4C55.4,49.4 61,52.4 61,58.5L61,66Z" />
+    </group>
 </vector>
