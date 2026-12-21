@@ -174,11 +174,7 @@ def main() -> int:
     (out / "v1" / "latest.json").write_text(json.dumps(latest, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     # 자료는 검색에 걸리지 않게 하되, 개인정보처리방침(pages/privacy)은 누구나 찾아 열 수 있게 둔다(Play 요건).
     (out / "robots.txt").write_text("User-agent: *\nAllow: /privacy/\nDisallow: /\n", encoding="utf-8")
-    (out / "index.html").write_text(
-        "<!doctype html><meta charset=utf-8><meta name=robots content=noindex>"
-        "<title>실종자 위젯 자료</title><p>실종자 위젯 앱이 읽는 자료 주소입니다. 자료 출처: 경찰청</p>\n",
-        encoding="utf-8",
-    )
+    # 첫 화면(index.html)은 tools/relay/pages/index.html(사업자 소개)을 relay.yml이 함께 올린다.
     size = (out / "v1" / "latest.json").stat().st_size
     alert_count = len(alerts["list"]) if alerts is not None else 0
     print(f"실종 {len(missing['list'])}건, 실종경보 {alert_count}건, 떼어 낸 사진 {photos}개, latest.json {size // 1024}KB")

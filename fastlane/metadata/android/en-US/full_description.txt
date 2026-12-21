@@ -1,0 +1,28 @@
+Instead of alerts, it quietly keeps missing persons near you on the screens you look at every day.
+
+Missing-person alert texts go out to a wide area all at once and are quickly gone. Missing Persons Widget picks only the people reported missing near you from the data published by the Korean National Police Agency, and shows their photo and clothing on your home screen widget and lock screen. It never rings an alert, and a person disappears from the widget as soon as they are found.
+
+The app works for missing persons in South Korea, and its screens are in Korean.
+
+■ What it does
+• Home screen widget (2x2, 4x2, 4x4): photo, age, last-seen place and clothing of missing persons nearby
+• Lock screen card: when turned on, shows a card of a missing person nearby on your lock screen. Turn it off and your original wallpaper comes back.
+• Swipe through one person at a time, with details: height, build, appearance and clothing when last seen
+• "I saw them" button: opens your phone app with 182 (the police missing-persons line) ready to call
+• Choose the radius, and set your own areas such as home and work
+
+■ How it uses your location
+• It uses only approximate location (about 1 km) and never asks for precise location.
+• The widget and lock screen update while the app is closed, so if you set location to "Allow all the time", they follow the area you move to. It checks only after you move more than 1 km.
+• Distances are worked out on your phone. Your location is never sent anywhere, and no movement history is kept.
+• Without location permission, you can still set your areas yourself.
+
+■ Data source and notice
+• Data source: Korean National Police Agency, Safe Dream (https://www.safe182.go.kr). The app fetches the published missing-person data every 30 minutes.
+• This app is not made by the police or any government agency and does not represent the government. It is run by an individual, non-commercially.
+• The published missing persons are children, people with intellectual, autistic or mental disabilities, people with dementia and others whose guardians agreed to publication. Please use the information only to help find them.
+• If you see a missing person, call 182. In an emergency, call 112.
+
+■ Privacy
+No sign-up, no ads, no analytics. The app does not collect or send any personal information.
+For ages 14 and up.
