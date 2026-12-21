@@ -1,0 +1,186 @@
+[
+  {
+    "name": "01-onboarding",
+    "file": "01-onboarding.mp4",
+    "captions": [
+      {
+        "start": 4.81,
+        "end": 10.16,
+        "text": "앱 처음 실행\nFirst launch"
+      },
+      {
+        "start": 10.16,
+        "end": 22.53,
+        "text": "권한을 묻기 전에 위치를 쓰는 이유부터 안내\nProminent disclosure before any permission request"
+      },
+      {
+        "start": 22.53,
+        "end": 26.88,
+        "text": "대략 위치 권한 요청 (정밀 위치는 묻지 않음)\nRuntime prompt: approximate location only"
+      },
+      {
+        "start": 26.88,
+        "end": 34.03,
+        "text": "앱을 닫아도 위젯이 바뀌도록 '항상 허용'을 따로 요청\nAsks for 'Allow all the time' so the widget can update"
+      },
+      {
+        "start": 34.03,
+        "end": 43.47,
+        "text": "설정에서 사용자가 직접 '항상 허용'을 고름\nUser picks 'Allow all the time' in system settings"
+      },
+      {
+        "start": 43.47,
+        "end": 49.99,
+        "text": "지금 위치(강남역) 근처에는 실종 신고 없음\nNo cases near the current location"
+      },
+      {
+        "start": 49.99,
+        "end": 55.42,
+        "text": "홈 화면에 위젯 추가\nUser adds the home-screen widget"
+      },
+      {
+        "start": 55.42,
+        "end": 69.56,
+        "text": "설정에서 잠금화면 카드도 켬 (선택)\nUser also turns on the lock-screen card (optional)"
+      },
+      {
+        "start": 69.56,
+        "end": 74.56,
+        "text": "앱을 닫음 · 위젯은 '근처에 없음'\nApp closed · widget shows no nearby cases"
+      }
+    ],
+    "gap_before_min": 0,
+    "duration": 74.56
+  },
+  {
+    "name": "01b-lock-before",
+    "file": "01b-lock-before.mp4",
+    "captions": [
+      {
+        "start": 0.0,
+        "end": 5.0,
+        "text": "잠금화면에도 아직 카드 없음\nLock screen: no card yet"
+      }
+    ],
+    "gap_before_min": 0,
+    "duration": 5.0
+  },
+  {
+    "name": "02-move",
+    "file": "02-move.mp4",
+    "captions": [
+      {
+        "start": 0.0,
+        "end": 12.0,
+        "text": "앱을 열지 않은 채 1km 넘게 이동 (강남역 → 망원동)\nApp stays closed while the user moves (>1 km)"
+      }
+    ],
+    "gap_before_min": 0,
+    "duration": 12.0
+  },
+  {
+    "name": "03-updated",
+    "file": "03-updated.mp4",
+    "captions": [
+      {
+        "start": 0.0,
+        "end": 9.0,
+        "text": "백그라운드 위치로 위젯이 새 동네 실종자로 바뀜\nWidget updates in the background with nearby cases"
+      }
+    ],
+    "gap_before_min": 8,
+    "duration": 9.0
+  },
+  {
+    "name": "04-lock-after",
+    "file": "04-lock-after.mp4",
+    "captions": [
+      {
+        "start": 0.0,
+        "end": 8.0,
+        "text": "잠금화면에도 근처 실종자 카드가 뜸\nLock screen shows the nearby case too"
+      }
+    ],
+    "gap_before_min": 0,
+    "duration": 8.0
+  },
+  {
+    "name": "05-widget",
+    "file": "05-widget.mp4",
+    "captions": [
+      {
+        "start": 0.0,
+        "end": 15.46,
+        "text": "근처에 여러 명이면 '다음'으로 넘겨 봄\nTap 'Next' to see the other nearby cases"
+      },
+      {
+        "start": 15.46,
+        "end": 39.88,
+        "text": "위젯 크기 4×4: 사진을 크게, 정보를 더 자세히\n4×4 widget: larger photo and more detail"
+      },
+      {
+        "start": 39.88,
+        "end": 77.43,
+        "text": "위젯 크기 2×2: 이름과 나이만 짧게\n2×2 widget: name and age only"
+      }
+    ],
+    "gap_before_min": 0,
+    "duration": 77.43
+  },
+  {
+    "name": "06-in-app",
+    "file": "06-in-app.mp4",
+    "captions": [
+      {
+        "start": 0.0,
+        "end": 8.83,
+        "text": "위젯을 누르면 앱에서 자세한 정보를 봄\nTap the widget to see the case in the app"
+      },
+      {
+        "start": 8.83,
+        "end": 14.75,
+        "text": "인상착의·옷차림·마지막으로 본 곳\nDescription, clothing and last-seen place"
+      },
+      {
+        "start": 14.75,
+        "end": 22.37,
+        "text": "봤다면 '182에 알리기': 신고할 때 말할 내용을 정리해 줌\n'I saw them' shows what to tell the 182 police hotline"
+      },
+      {
+        "start": 22.37,
+        "end": 33.51,
+        "text": "'182 전화 열기': 전화 앱에 182만 입력됨, 통화는 사용자가 직접\n'Open 182 call': dialer opens with 182, user places the call"
+      },
+      {
+        "start": 33.51,
+        "end": 43.23,
+        "text": "앱에서도 옆으로 넘겨 근처 실종자를 차례로 봄\nSwipe to see each nearby case in the app"
+      }
+    ],
+    "gap_before_min": 0,
+    "duration": 43.23
+  },
+  {
+    "name": "07-places",
+    "file": "07-places.mp4",
+    "captions": [
+      {
+        "start": 1.56,
+        "end": 7.56,
+        "text": "위치를 쓰지 않는 '저장한 동네만' 보기도 고를 수 있음\nUsers can choose saved places only (no location)"
+      },
+      {
+        "start": 7.56,
+        "end": 36.91,
+        "text": "집·직장 동네 정하기\nSave home and work neighborhoods"
+      },
+      {
+        "start": 36.91,
+        "end": 42.91,
+        "text": "위치를 쓸 수 없을 때는 저장한 동네 주변을 보여 줌\nSaved places are used when location is unavailable"
+      }
+    ],
+    "gap_before_min": 0,
+    "duration": 42.91
+  }
+]
